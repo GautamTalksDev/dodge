@@ -10,6 +10,9 @@
   const fmt = (n) => (n == null ? "-" : Number(n).toLocaleString("en-US"));
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const metres = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(2)} km`);
+  // The table lists this many passes, and the daily run publishes a page with a preview image for each
+  // (PASS_PAGES in engine/sharedata.py; tests/test_share.py keeps the two equal).
+  const SHARE_PAGES = 30;
   const TYPE = { Satellite: "PAY", "Rocket body": "RB", Debris: "DEB" };
   const typeTag = (t) => `<span class="tag t-${TYPE[t] || "UNK"}"><i></i>${esc(t || "Unknown")}</span>`;
   const hhmmss = (s) => { s = Math.max(0, Math.floor(s)); return [s / 3600, (s % 3600) / 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, "0")).join(":"); };
@@ -145,13 +148,14 @@
 
   function shareURL(e) {
     const when = `${e.tca.slice(11, 16)} UTC on ${e.tca.slice(0, 10)}`;
-    const text = `${e.starlink.name} and ${e.other.name} (${e.other.owner_name || e.other.owner}, ${(e.other.type || "").toLowerCase()}) are predicted to pass ${metres(e.miss_km).replace(" ", " ")} apart at ${when}, closing at ${e.vrel_kms.toFixed(1)} km/s.`;
-    const url = `https://dodge.gautamkhosla.com/#pass=${passId(e)}`;
+    const text = `${e.starlink.name} and ${e.other.name} (${e.other.owner_name || e.other.owner}, ${(e.other.type || "").toLowerCase()}) are predicted to pass ${metres(e.miss_km).replace(" ", " ")} apart at ${when}, closing at ${e.vrel_kms.toFixed(1)} km/s. Screening grade, not collision probability.`;
+    // The pass page carries the preview image, so a shared link shows a card. Its path has only digits and hyphens.
+    const url = `https://dodge.gautamkhosla.com/share/${D.day}/p/${passId(e)}/`;
     return `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
   }
 
   function closest(d) {
-    const rows = (d.closest || []).slice(0, 30);
+    const rows = (d.closest || []).slice(0, SHARE_PAGES);
     const tb = document.querySelector("#closest-table tbody");
     setHTML(tb, rows.map((e, i) => `<tr class="clickable" data-i="${i}" tabindex="0" aria-label="Show ${esc(e.starlink.name)} and ${esc(e.other.name)} on the globe">
         <td class="num">${esc(e.tca.slice(11, 19))}<span class="when" data-t="${Date.parse(e.tca)}">${esc(e.tca.slice(0, 10))}</span></td>
@@ -253,6 +257,7 @@
     $("brief-head").textContent = b.headline;
     setHTML($("brief-lines"), b.lines.map((l) => `<li>${esc(l)}</li>`).join(""));
     $("brief-post").href = `https://x.com/intent/post?text=${encodeURIComponent(b.headline + " Who is on the other side:")}&url=${encodeURIComponent("https://dodge.gautamkhosla.com/")}`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d.day || "")) $("brief-share").href = `/share/${d.day}/`;
     $("brief-copy").addEventListener("click", async () => {
       const btn = $("brief-copy");
       try { await navigator.clipboard.writeText([b.headline, ...b.lines, "https://dodge.gautamkhosla.com"].join("\n")); btn.textContent = "Copied"; }

@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .venv/
 site/public/public-data
+site/public/share/
 site/build/land110.json
 site/build/fonts.css
 

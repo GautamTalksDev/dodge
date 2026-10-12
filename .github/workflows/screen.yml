@@ -4,9 +4,14 @@
 #   attest   id-token + attestations  SHA256SUMS over every output, Sigstore attestation
 #   publish  contents: write          release uploads, replace the `data` branch
 #
-# Only `build` runs third-party code (numpy, sgp4), and it holds no write token.
+# Only `build` runs third-party code (numpy, sgp4, Pillow, ffmpeg), and it holds no write token.
 # The attestation covers yesterday's chained manifest and every file published
 # today, so `gh attestation verify` proves this workflow produced them.
+#
+# Share assets (cards, clip, caption, pass pages, weekly recap, feed) are made in `build` by
+# engine/share.py from the day's summary, attested with everything else, and published by `publish`
+# only if they match the attested list byte for byte. They are best effort: if they fail, the daily
+# data is still published and the workflow ends red so it gets noticed.
 name: screen
 on:
   schedule:
@@ -39,6 +44,8 @@ jobs:
           persist-credentials: false
       - name: Install the orbit model (hash-pinned)
         run: python3 -m venv .venv && .venv/bin/pip install --quiet --require-hashes --no-deps -r requirements.txt
+      - name: Install ffmpeg (renders the daily clip)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg || echo "::warning::ffmpeg is not available, so there is no clip today"
       - name: Tests (the screen does not publish if these fail)
         run: .venv/bin/python -m unittest discover -s tests -p "test_*.py"
       - name: Fetch the last week of recordings
@@ -58,13 +65,32 @@ jobs:
           if [[ ! "$SEAL" < "$(date -u +%F)" ]]; then echo "seal_day must be before today (UTC)"; exit 1; fi
           PREV=$(date -u -d "$SEAL -1 day" +%F)
           mkdir -p seal prev
-          gh release download "day-$SEAL" -D seal -p "gp-*" -p "satcat-*" -p "supgp-sources-*" -p "events-*" -p "summary-*" 2>/dev/null || true
+          gh release download "day-$SEAL" -D seal -p "gp-*" -p "satcat-*" -p "supgp-sources-*" -p "events-*" -p "summary-*" -p "share-*" 2>/dev/null || true
           gh release download "day-$PREV" -D prev -p "manifest-*" 2>/dev/null || true
           if ls seal/* >/dev/null 2>&1; then
             python3 tools/manifest.py "$SEAL" seal "prev/manifest-$PREV.json"
             cp "seal/manifest-$SEAL.json" out/
             echo "$SEAL" > out/SEAL_DAY
           fi
+      - name: Fetch the finished days and the feed so far (for the weekly recap)
+        run: |
+          # Summaries and manifests of the last two weeks, in parallel. The recap uses only days whose summary matches its manifest.
+          mkdir -p hist
+          for i in $(seq 1 14); do
+            d=$(date -u -d "$i days ago" +%F)
+            gh release download "day-$d" -D hist -p "summary-*" -p "manifest-*" >/dev/null 2>&1 &
+          done
+          wait
+          curl -fsSL --max-time 30 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/data/share-feed.json" -o prev-feed.json 2>/dev/null || rm -f prev-feed.json
+          ls hist | wc -l
+      - name: Share assets (cards, clip, caption, pass pages, weekly recap, feed)
+        id: share
+        continue-on-error: true
+        run: |
+          args=(out/latest.json out --history hist --sealed hist out)
+          if [ -s prev-feed.json ]; then args+=(--prev-feed prev-feed.json); fi
+          .venv/bin/python engine/share.py "${args[@]}"
+          ls out | grep -c '^share-'
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: screen-out
@@ -99,7 +125,7 @@ jobs:
         run: |
           D=$(date -u +%F)
           cd out
-          sha256sum events-*.json.gz latest.json replay.json starlink.json days/*.json manifest-*.json 2>/dev/null > "SHA256SUMS-$D" || true
+          sha256sum events-*.json.gz latest.json replay.json starlink.json days/*.json manifest-*.json share-* 2>/dev/null > "SHA256SUMS-$D" || true
           cat "SHA256SUMS-$D"
           test -s "SHA256SUMS-$D"
           echo "day=$D" >> "$GITHUB_OUTPUT"
@@ -162,9 +188,26 @@ jobs:
             gh release upload "day-$S" --repo "$GITHUB_REPOSITORY" --clobber "out/manifest-$S.json"
             echo "sealed day-$S (attested in day-$D)"
           fi
+      - name: Share assets into the day's release (only what the attestation covers)
+        id: share
+        continue-on-error: true
+        run: |
+          shopt -s nullglob
+          cd out
+          mine=(share-"$D"-*)
+          if [ ${#mine[@]} -eq 0 ]; then echo "::error::no share assets for $D"; exit 1; fi
+          # Every share file must be listed in the attested checksums, with the same bytes, and nothing else may be present.
+          grep -E '  share-' "SHA256SUMS-$D" | sha256sum --check --strict --quiet -
+          diff <(grep -E '  share-' "SHA256SUMS-$D" | awk '{print $2}' | LC_ALL=C sort) <(printf '%s\n' share-* | LC_ALL=C sort)
+          printf '%s\0' "${mine[@]}" | xargs -0 -n 10 -P 4 gh release upload "day-$D" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "uploaded ${#mine[@]} share assets to day-$D"
       - name: Replace the data branch with the latest files
+        env:
+          SHARE_OUTCOME: ${{ steps.share.outcome }}
         run: |
           mkdir pub && cp out/latest.json out/replay.json out/starlink.json "out/SHA256SUMS-$D" pub/
+          # The rolling feed and index go live only after the day's assets are in the release, so no link on them is dead.
+          if [ "$SHARE_OUTCOME" = "success" ]; then cp out/share-feed.json out/share-index.html pub/; fi
           cd pub
           git init -q -b data
           git config user.name "dodge-screen"
@@ -172,3 +215,8 @@ jobs:
           git add -A
           git commit -q -m "data: $D"
           git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+      - name: Fail loudly if the share assets were not published (the daily data above already is)
+        if: steps.share.outcome == 'failure'
+        run: |
+          echo "::error::Share assets were not published today. The daily data was."
+          exit 1

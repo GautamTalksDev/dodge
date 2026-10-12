@@ -59,3 +59,24 @@ gh release download day-2026-10-07 -D work -p "gp-*" -p "satcat-*" -p "supgp-sou
 ```
 
 Use the `start` time from that day's summary (`stats.start`). Results match to the metre on the same platform. Across processors, the last digit of a floating point sum can differ, which can move a borderline pass across the 5 km line. Totals agree to within a handful of passes.
+
+## 6. Check a card, a clip or a pass page
+
+The daily cards, clip, caption, pass pages and weekly recap are made from that day's summary and published in that day's release as `share-YYYY-MM-DD-*`. They are listed in the day's attested `SHA256SUMS` and sealed by the next day's manifest, like every other file.
+
+```bash
+gh release download day-2026-10-11 -R GautamTalksDev/dodge -D check -p "share-*" -p "summary-*" -p "SHA256SUMS-*"
+cd check && sha256sum -c --ignore-missing SHA256SUMS-2026-10-11
+gh attestation verify share-2026-10-11-closest-call.mp4 -R GautamTalksDev/dodge
+```
+
+Once the next day's manifest is out, `python tools/verify.py check` also confirms the share files against the chain (download `manifest-2026-10-11.json` into the same folder).
+
+To confirm that what the site serves is what was published, compare hashes. The URL is the file name with the hyphens after the date turned back into slashes:
+
+```bash
+curl -s https://dodge.gautamkhosla.com/share/2026-10-11/caption.txt | sha256sum
+sha256sum share-2026-10-11-caption.txt
+```
+
+Every asset in [`share/feed.json`](https://dodge.gautamkhosla.com/share/feed.json) lists its `sha256`, and every entry lists the `summary_sha256` of the summary it was made from. That hash must equal `sha256sum summary-2026-10-11.json`. To rebuild the assets yourself, run `python engine/share.py summary-2026-10-11.json out` (needs the pinned Pillow from `requirements.txt`, and ffmpeg for the clip). The same summary gives the same cards, captions and pages; the clip's bytes depend on the ffmpeg version.

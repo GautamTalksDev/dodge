@@ -1,0 +1,13 @@
+{
+  "comment": "URL path -> where the file lives. Read by site/worker/router.mjs and by tests/test_share.py, so both agree. $1, $2, $3 are the capture groups. 'release' means the asset of that name in the GitHub release with that tag; 'data' means that file on the data branch. The name rule is sharedata.flat_name: site path with slashes turned into hyphens, 'share-' in front, a folder URL meaning index.html.",
+  "routes": [
+    {"pattern": "^/share/$", "source": "data", "name": "share-index.html"},
+    {"pattern": "^/share/feed\\.json$", "source": "data", "name": "share-feed.json"},
+    {"pattern": "^/share/(\\d{4}-\\d{2}-\\d{2})/$", "source": "release", "tag": "day-$1", "name": "share-$1-index.html"},
+    {"pattern": "^/share/(\\d{4}-\\d{2}-\\d{2})/(closest-call-link-1200x630\\.jpg|closest-call-feed-1080x1350\\.jpg|closest-call-story-1080x1920\\.jpg|closest-call\\.mp4|caption\\.txt|day\\.json)$", "source": "release", "tag": "day-$1", "name": "share-$1-$2"},
+    {"pattern": "^/share/(\\d{4}-\\d{2}-\\d{2})/p/(\\d{1,7}-\\d{1,7}-\\d{9,11})/$", "source": "release", "tag": "day-$1", "name": "share-$1-p-$2-index.html"},
+    {"pattern": "^/share/(\\d{4}-\\d{2}-\\d{2})/p/(\\d{1,7}-\\d{1,7}-\\d{9,11})/og\\.png$", "source": "release", "tag": "day-$1", "name": "share-$1-p-$2-og.png"},
+    {"pattern": "^/share/(\\d{4}-\\d{2}-\\d{2})/week/(\\d{4}-W\\d{2})/$", "source": "release", "tag": "day-$1", "name": "share-$1-week-$2-index.html"},
+    {"pattern": "^/share/(\\d{4}-\\d{2}-\\d{2})/week/(\\d{4}-W\\d{2})/(recap-feed-1080x1350\\.jpg|recap-link-1200x630\\.jpg|caption\\.txt|week\\.json)$", "source": "release", "tag": "day-$1", "name": "share-$1-week-$2-$3"}
+  ]
+}

@@ -84,9 +84,13 @@ Full detail and limits: [VALIDATION.md](docs/VALIDATION.md).
 | Latest summary | [`latest.json`](https://raw.githubusercontent.com/GautamTalksDev/dodge/data/latest.json) on the `data` branch |
 | Every pass under 5 km, by day | `events-YYYY-MM-DD.json.gz` in the [releases](https://github.com/GautamTalksDev/dodge/releases) |
 | Raw orbit recordings | `gp-YYYY-MM-DD.ndjson.gz` in the same releases |
+| Daily closest-call cards, clip, caption and weekly recap | [dodge.gautamkhosla.com/share/](https://dodge.gautamkhosla.com/share/), and `share-YYYY-MM-DD-*` in each day's release |
+| The same as a feed for a posting queue | [`share-feed.json`](https://raw.githubusercontent.com/GautamTalksDev/dodge/data/share-feed.json) on the `data` branch, schema in [DATA.md](docs/DATA.md) |
 | Field by field reference | [DATA.md](docs/DATA.md) |
 
 Check that what you downloaded is genuine: [VERIFYING.md](docs/VERIFYING.md).
+
+Every day the closest predicted pass becomes ready-to-post assets by fixed templates, never by a language model, and every pass in the website's table gets its own page with a preview image. They say "screening grade, not collision probability" and credit the data, every time, including on days when nothing came within 1 km.
 
 ## Run it yourself
 

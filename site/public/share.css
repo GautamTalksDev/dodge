@@ -1,0 +1,35 @@
+/* Share pages: ready-to-post cards, pass pages and the weekly recap. Builds on styles.css; no inline styles anywhere. */
+.share-page { max-width: 1080px; margin: 0 auto; padding: 130px var(--gut) 96px; }
+.share-page h1 { font-size: clamp(36px, 5.2vw, 68px); margin: 0 0 18px; }
+.share-page h2 { font: 500 24px var(--sans); letter-spacing: -.02em; margin: 56px 0 14px; }
+.share-page .lede { font-size: clamp(18px, 2vw, 22px); color: var(--t2); max-width: 760px; margin: 0 0 22px; }
+.share-page .lede b { color: var(--signal); font-weight: 600; }
+.share-page .note { color: var(--t3); font-size: 15px; max-width: 760px; border-left: 2px solid var(--line-2); padding: 2px 0 2px 14px; margin: 18px 0; }
+.share-page .micro { margin: 14px 0; }
+.share-page .acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+.share-page a.btn { text-decoration: none; }
+.share-page figure { margin: 22px 0; }
+.share-page figure img, .share-page figure video { width: 100%; height: auto; display: block; border-radius: 10px; border: 1px solid var(--line-2); background: var(--raised); }
+.share-page figcaption { color: var(--t3); font-size: 14px; margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.share-page .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.share-page .grid figure { margin: 0; }
+.share-page figure.clip { max-width: 360px; }
+.share-page figure.wide { max-width: 760px; }
+.share-page .facts { display: grid; grid-template-columns: minmax(150px, 220px) 1fr; gap: 10px 20px; margin: 22px 0; padding: 0; border-top: 1px solid var(--line-2); }
+.share-page .facts dt { font: 500 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--t3); padding-top: 12px; }
+.share-page .facts dd { margin: 0; color: var(--t1); padding-top: 9px; overflow-wrap: anywhere; }
+.share-page .facts.small dd { font: 13px var(--mono); color: var(--t2); }
+.share-page pre.caption { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--raised); border: 1px solid var(--line-2); border-radius: 10px; padding: 16px 18px; font: 14px/1.6 var(--mono); color: var(--t2); margin: 0 0 14px; }
+.share-page .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 22px; margin: 28px 0; }
+.share-page .tile { display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: var(--t1); }
+.share-page .tile img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line-2); background: var(--raised); transition: border-color .15s var(--ease-ui); }
+.share-page .tile:hover img { border-color: var(--t3); }
+.share-page .tile strong { font-weight: 500; font-size: 17px; }
+.share-page .tile .tl { color: var(--t3); font-size: 14px; line-height: 1.45; }
+.share-page .table-wrap { overflow-x: auto; }
+@media (max-width: 720px) {
+  .share-page { padding-top: 104px; }
+  .share-page .grid { grid-template-columns: 1fr; }
+  .share-page .facts { grid-template-columns: 1fr; gap: 0; }
+  .share-page .facts dd { padding-top: 2px; padding-bottom: 8px; }
+}

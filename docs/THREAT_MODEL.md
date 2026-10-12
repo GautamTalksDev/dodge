@@ -1,6 +1,6 @@
 # Threat model
 
-Method: STRIDE over the data flow, plus misuse. Reviewed 2026-10-07. It is reviewed again whenever a workflow, a data source or the website's loading model changes.
+Method: STRIDE over the data flow, plus misuse. Reviewed 2026-10-07, and again 2026-10-12 when the share assets and the `/share/` Worker were added. It is reviewed again whenever a workflow, a data source or the website's loading model changes.
 
 ## What we protect
 
@@ -8,6 +8,7 @@ Method: STRIDE over the data flow, plus misuse. Reviewed 2026-10-07. It is revie
 |---|---|
 | Published data (releases, `data` branch) | People cite it. A silent change would mislead them and discredit the project |
 | The website | Visitors run its code. It must not become a way to attack them |
+| Share assets and the `/share/` Worker | They are what people repost. A wrong card, an unsealed file or a page that runs hostile text would carry DODGE's name |
 | The workflows and their tokens | They write releases and the `data` branch |
 | The maintainer's accounts (GitHub, Cloudflare) | They control everything above |
 
@@ -48,6 +49,9 @@ flowchart LR
 | **Tampering: supply chain** | A compromised GitHub Action (like `tj-actions/changed-files` in March 2025) or a malicious PyPI release | Every action pinned to a full commit SHA; Python dependencies installed with `--require-hashes --no-deps`; Dependabot with a 7 day cooldown; harden-runner network audit; zizmor and CodeQL on workflows | A malicious change in a pinned dependency we update to. Reviewed on each Dependabot PR |
 | **Tampering: published data** | Someone with write access edits a past release | SHA-256 manifest per day, each naming the hash of the previous day's manifest; manifests and outputs attested with Sigstore (Rekor transparency log) | The maintainer's own account. See "Elevation" |
 | **Tampering: upstream data** | CelesTrak serves malformed or hostile strings | Recorder keeps a fixed set of fields; engine parses numbers only; names reach the page only through escaping and a Trusted Types policy | Bad numbers produce bad predictions. Tests and validation catch gross errors, not subtle ones |
+| **Tampering: share assets** | A card or page states something the day's data does not, or an unsealed or altered file is published | Assets are made by fixed templates from one validated summary (inconsistent data produces nothing); they are listed in the attested `SHA256SUMS` and `publish` uploads only files that match it byte for byte, with no unlisted extras; the next manifest seals them; each carries the hash of its source; the weekly recap uses only days that match their sealed manifest | A bug in a template. Tests pin the honesty wording, the empty-day wording and the numbers shown |
+| **Injection through names** | A satellite name such as `<script>` or a bidirectional override reaches an image, caption, page or JSON | Names are reduced to a safe ASCII subset at the one place they enter (`sharedata.clean`), pages escape again, pages have no script and no inline style, the CSP is unchanged apart from `media-src 'self'`; tests feed hostile names through the whole run | None known |
+| **Request smuggling or SSRF through the Worker** | A crafted `/share/...` path makes the Worker fetch an arbitrary URL, serve an unintended file or leak upstream detail | Anchored patterns allow only digits, a week label and fixed file names; `..`, encoded dots, extra slashes and unknown extensions are rejected before any fetch; the upstream host is fixed and redirects must stay on GitHub hosts; Content-Type comes from the extension; upstream errors are reduced to 404 or 502 with no detail; GET and HEAD only | The Worker serves whatever the repository's releases and `data` branch contain, so it is only as trustworthy as the publishing path above |
 | **Repudiation** | "DODGE never published that" | Rekor transparency log entries for each attestation; git history; run log in `data/runs.ndjson` | None significant |
 | **Information disclosure** | A token leaks in logs; visitor IPs collected | No long-lived secrets in workflows (only the short-lived `GITHUB_TOKEN`); `persist-credentials: false`; secret scanning with push protection; no cookies or accounts; privacy page discloses that GitHub serves the data files | GitHub and Cloudflare see visitor IPs, as any host would |
 | **Denial of service** | CelesTrak blocks the runner IPs; the scheduled workflows get disabled after 60 days without commits | One request per source per run, stop on any unexpected status, no retries; the recorder commits a run log every 4 hours, which keeps the repository active | A long CelesTrak outage leaves a gap in the archive. Gaps are visible in the run log |

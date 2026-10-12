@@ -19,12 +19,16 @@ jobs:
           persist-credentials: false
       - name: Install (hash-pinned)
         run: python3 -m venv .venv && .venv/bin/pip install --quiet --require-hashes --no-deps -r requirements.txt
+      # ffmpeg is not installed here, so the one test that encodes the clip is skipped. screen.yml installs it and runs the
+      # same tests before every daily publish, which covers the encoder. Everything else about the clip is tested here.
       - name: Unit tests
         run: .venv/bin/python -m unittest discover -s tests -p "test_*.py" -v
       - name: Python compiles cleanly
         run: python3 -m compileall -q recorder engine tools tests
       - name: Site scripts parse
-        run: for f in site/public/*.js; do node --check "$f"; done
+        run: for f in site/public/*.js site/worker/*.mjs; do node --check "$f"; done
+      - name: Share worker (routes, headers, rejected paths)
+        run: node --test site/worker/router.test.mjs
       - name: No em or en dashes in user-facing text
         run: |
           if grep -rnP "[\x{2013}\x{2014}]" site/public/*.html site/public/*/index.html README.md docs/; then

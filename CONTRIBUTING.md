@@ -32,6 +32,15 @@ gh release download day-2026-10-06 -D work -p "gp-*" -p "satcat-*" -p "supgp-sou
 
 To preview the site, serve `site/public/` with any static server, and put a copy of `out/*.json` in `site/public/public-data/`. That folder is ignored by git and by deploys.
 
+To preview the share assets from a day's summary (needs ffmpeg for the clip, or add `--no-video`), also write them in the shape of the site's URLs, into the ignored `site/public/share/`:
+
+```bash
+gh release download day-2026-10-11 -D work -p "summary-*"
+.venv/bin/python engine/share.py work/summary-2026-10-11.json out --tree site/public
+```
+
+`--tree DIR` writes `DIR/share/...`, so open `/share/` on your static server. To run the `/share/` Worker locally as well, use `npx wrangler dev` in `site/`; its tests are `node --test site/worker/router.test.mjs`.
+
 ## Test policy
 
 * Every new feature or behaviour change comes with automated tests in `tests/` (Python `unittest`), in the same pull request.

@@ -26,6 +26,9 @@ import sys
 from datetime import datetime, timezone
 
 PUBLISHED = re.compile(r"^(gp|satcat|supgp-sources|events|summary)-\d{4}-\d{2}-\d{2}\.(ndjson\.gz|csv\.gz|json|json\.gz)$")
+# The day's share assets (cards, clip, caption, pass pages, weekly recap): share-YYYY-MM-DD-<name>. The rolling
+# share-feed.json and share-index.html live on the data branch and are not part of a day's seal.
+SHARED = re.compile(r"^share-\d{4}-\d{2}-\d{2}-[A-Za-z0-9._-]+\.(html|jpg|png|mp4|txt|json)$")
 
 
 def sha256_file(path):
@@ -39,7 +42,7 @@ def sha256_file(path):
 def build(day, folder, previous_path=None):
     files = {}
     for name in sorted(os.listdir(folder)):
-        if PUBLISHED.match(name) and day in name:
+        if (PUBLISHED.match(name) and day in name) or (SHARED.match(name) and name.startswith(f"share-{day}-")):
             p = os.path.join(folder, name)
             files[name] = {"sha256": sha256_file(p), "bytes": os.path.getsize(p)}
     previous = None

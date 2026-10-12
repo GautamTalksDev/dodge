@@ -10,7 +10,7 @@ What DODGE does to stay trustworthy, and the standard each control comes from. T
 | CICD-SEC-2 Inadequate identity and access | One maintainer, passkey 2FA on GitHub and Cloudflare. No personal access tokens in workflows |
 | CICD-SEC-3 Dependency chain abuse | Actions pinned to full commit SHAs. Python dependencies pinned with hashes and installed with `--require-hashes --no-deps`. Dependabot with a 7 day cooldown |
 | CICD-SEC-4 Poisoned pipeline execution | No `pull_request_target` or `workflow_run`. Untrusted values reach shell only through `env:`, never `${{ }}` inside `run:`. Fork pull requests run `ci.yml` only, read-only |
-| CICD-SEC-5 Insufficient pipeline access control | Top-level `permissions: {}`. Jobs that run third-party code (numpy, sgp4) hold `contents: read` only. Writing happens in separate `publish` jobs that run no third-party code |
+| CICD-SEC-5 Insufficient pipeline access control | Top-level `permissions: {}`. Jobs that run third-party code (numpy, sgp4, Pillow, ffmpeg) hold `contents: read` only. Writing happens in separate `publish` jobs that run no third-party code |
 | CICD-SEC-6 Insufficient credential hygiene | No long-lived secrets in workflows. `persist-credentials: false` on every checkout. Secret scanning with push protection |
 | CICD-SEC-7 Insecure system configuration | GitHub-hosted runners only. `step-security/harden-runner` audits every outbound connection |
 | CICD-SEC-8 Ungoverned use of third-party services | Only GitHub, CelesTrak, PyPI, Sigstore and Cloudflare. Each is listed in [ARCHITECTURE.md](ARCHITECTURE.md) |
@@ -31,13 +31,15 @@ Automated checks on every change: `ci.yml` (tests, compile, script parse, dash c
 To update a dependency, change the version and regenerate the hashes:
 
 ```bash
-pip download --only-binary=:all: --python-version 3.12 --platform manylinux_2_28_x86_64 numpy==X sgp4==Y -d w
-pip download --only-binary=:all: --python-version 3.12 --platform macosx_14_0_arm64 numpy==X sgp4==Y -d w
-pip download --only-binary=:all: --python-version 3.12 --platform win_amd64 numpy==X sgp4==Y -d w
+pip download --only-binary=:all: --python-version 3.12 --platform manylinux_2_28_x86_64 numpy==X pillow==Z sgp4==Y -d w
+pip download --only-binary=:all: --python-version 3.12 --platform macosx_14_0_arm64 numpy==X pillow==Z sgp4==Y -d w
+pip download --only-binary=:all: --python-version 3.12 --platform win_amd64 numpy==X pillow==Z sgp4==Y -d w
 sha256sum w/*.whl
 ```
 
 Then rerun the tests and the recall check ([VALIDATION.md](VALIDATION.md)) before merging.
+
+Pillow draws the share cards and clip frames. ffmpeg, which encodes the clip, is the one tool not pinned by hash: the `build` job installs it from the Ubuntu archive with `apt`, which checks the archive's signatures. It runs there only, with no write token and no network use of its own (frames reach it on a pipe). If it is missing the clip is skipped and everything else is published.
 
 ## 3. Data integrity
 
@@ -48,11 +50,17 @@ Every UTC day has a release, `day-YYYY-MM-DD`. It fills up during the day: recor
 
 Changing any past file changes its manifest hash, which breaks every later link in the chain, and no attestation will cover the changed file. How to check: [VERIFYING.md](VERIFYING.md).
 
+**Share assets** (cards, clip, caption, pass pages, recap) follow the same path. `engine/share.py` makes them in the `build` job from the day's summary. They are listed in that day's attested `SHA256SUMS`, and the `publish` job uploads a share file only if `sha256sum --check --strict` passes against that list and no unlisted `share-*` file is present. The next morning's manifest seals them with the rest of the release (`share-YYYY-MM-DD-*`). A summary that fails validation (inconsistent totals, an unsorted list, a bad time or id) produces no assets at all. The weekly recap uses only days whose summary matches its sealed manifest, and every asset records the hash of the summary it came from. The rolling feed and index reach the `data` branch only after the day's assets are in the release, so no link on them is dead.
+
+Text from the catalogue is never trusted: names are reduced to a short ASCII subset (control and bidirectional characters, angle brackets and quotes become `?`, hyphen runs collapse) before they reach an image, caption, page or JSON, and pages escape again when they are written.
+
 ## 4. Website (OWASP ASVS 5.0, Level 1, with Level 2 for V3)
 
 * **Content Security Policy:** `default-src 'none'`, then only what the page needs. Scripts, styles and fonts from the site itself; data from `raw.githubusercontent.com`; Cloudflare's analytics beacon. No inline scripts or styles: dynamic values are set through the CSSOM.
 * **Trusted Types:** `require-trusted-types-for 'script'` with one named policy, `dodge`. HTML reaches the page only through it, and every data value is escaped before it is placed in a template. Satellite names come from a third party and are treated as untrusted text.
 * **Other headers:** HSTS (two years, subdomains), `X-Content-Type-Options`, `X-Frame-Options: DENY` and `frame-ancestors 'none'`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and a `Permissions-Policy` that turns off every powerful feature. These follow the OWASP Secure Headers Project.
+* **The `/share/` Worker** (`site/worker/`): stateless, no secrets, no storage, no logging of its own. A request can only reach a URL that one of the anchored patterns in `routes.json` builds from digits, a week label or a fixed file name; everything else is a 404 before any upstream request. It takes the Content-Type from the file extension, never from upstream, and adds the site's security headers (the page policy equals `_headers` plus `media-src 'self'` so the day page can play its clip; files get `default-src 'none'; sandbox`). Redirects are followed only to GitHub hosts, responses over 20 MB are refused, and upstream errors become a plain 404 or 502. Tests (`node --test site/worker/router.test.mjs`) cover the route table, rejected paths, header parity with `_headers`, ranges and error handling.
+* **Share pages** carry no script, no inline style, no form and no third-party request: they load `/styles.css` and `/share.css` from the site and nothing else.
 * **No state:** no cookies, no storage, no forms, no accounts. See the [privacy page](https://dodge.gautamkhosla.com/privacy/).
 * **security.txt** (RFC 9116) at `/.well-known/security.txt`.
 

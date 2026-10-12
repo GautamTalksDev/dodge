@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DODGE share feed",
+  "description": "share/feed.json: the daily and weekly ready-to-post assets, newest first. Written by engine/share.py, read by anything that queues posts. Every key listed here is always present; a value that can be missing is null. Documented in docs/DATA.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "generated_at", "site", "license", "credit", "items"],
+  "properties": {
+    "schema": {"const": "dodge-share-feed/1"},
+    "generated_at": {"type": "string", "description": "When the newest day's screen finished (UTC, ISO 8601). Not the wall clock: the same inputs give the same feed."},
+    "site": {"const": "https://dodge.gautamkhosla.com"},
+    "license": {"const": "CC BY 4.0"},
+    "credit": {"type": "string"},
+    "items": {"type": "array", "maxItems": 30, "items": {"oneOf": [{"$ref": "#/$defs/daily"}, {"$ref": "#/$defs/weekly"}]}}
+  },
+  "$defs": {
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "path", "release_asset", "content_type", "bytes", "sha256"],
+      "properties": {
+        "url": {"type": "string", "pattern": "^https://dodge\\.gautamkhosla\\.com/share/"},
+        "path": {"type": "string", "pattern": "^share/"},
+        "release_asset": {"type": "string", "pattern": "^share-[A-Za-z0-9._-]+$", "description": "File name in the day's GitHub release; also listed in that day's sealed manifest."},
+        "content_type": {"enum": ["image/jpeg", "image/png", "video/mp4", "text/plain; charset=utf-8"]},
+        "bytes": {"type": "integer", "minimum": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1},
+        "duration_s": {"type": "number", "minimum": 1}
+      }
+    },
+    "pass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "page", "starlink", "other", "tca", "miss_km", "closing_speed_kms", "location"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^\\d{1,7}-\\d{1,7}-\\d{9,11}$", "description": "Starlink catalog number, other catalog number, closest approach in unix seconds. The same id the website uses in #pass=."},
+        "page": {"type": ["string", "null"], "description": "The pass page on this site, or null if none was published."},
+        "starlink": {"type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": {"id": {"type": "integer"}, "name": {"type": "string"}}},
+        "other": {
+          "type": "object", "additionalProperties": false, "required": ["id", "name", "designator", "owner", "owner_name", "type"],
+          "properties": {"id": {"type": "integer"}, "name": {"type": "string"}, "designator": {"type": ["string", "null"]}, "owner": {"type": "string"}, "owner_name": {"type": "string"}, "type": {"type": "string"}}
+        },
+        "tca": {"type": "string", "description": "Predicted time of closest approach, UTC, millisecond precision."},
+        "miss_km": {"type": "number", "minimum": 0, "description": "Predicted miss distance. Screening grade: public orbits are good to about 1 km."},
+        "closing_speed_kms": {"type": "number", "minimum": 0},
+        "location": {"type": ["object", "null"], "additionalProperties": false, "required": ["lat", "lon", "alt_km"], "properties": {"lat": {"type": "number"}, "lon": {"type": "number"}, "alt_km": {"type": "number"}}},
+        "og_image": {"$ref": "#/$defs/asset"},
+        "screen_day": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}
+      }
+    },
+    "honesty": {
+      "type": "object", "additionalProperties": false, "required": ["statement", "credit", "license"],
+      "properties": {"statement": {"type": "string", "description": "Must be shown or kept with any use of the assets."}, "credit": {"type": "string"}, "license": {"const": "CC BY 4.0"}}
+    },
+    "daily": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "created_at", "day", "title", "page", "scope", "counts", "pass", "passes", "text", "assets", "honesty", "source"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^daily-\\d{4}-\\d{2}-\\d{2}$"},
+        "kind": {"const": "daily"},
+        "created_at": {"type": "string"},
+        "day": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "title": {"type": "string"},
+        "page": {"type": "string", "pattern": "^https://dodge\\.gautamkhosla\\.com/share/"},
+        "scope": {"enum": ["sub-km", "under-5km", "none"], "description": "sub-km: the closest pass is under 1 km. under-5km: no pass under 1 km, the closest is shown. none: no pass under 5 km."},
+        "counts": {
+          "type": "object", "additionalProperties": false, "required": ["under_5km", "under_1km", "under_0.5km", "starlinks_screened", "objects_screened"],
+          "properties": {"under_5km": {"type": "integer"}, "under_1km": {"type": "integer"}, "under_0.5km": {"type": "integer"}, "starlinks_screened": {"type": "integer"}, "objects_screened": {"type": "integer"}}
+        },
+        "pass": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/pass"}]},
+        "passes": {
+          "type": "array",
+          "items": {"type": "object", "additionalProperties": false, "required": ["id", "rank", "page", "miss_km", "starlink", "other"],
+                    "properties": {"id": {"type": "string"}, "rank": {"type": "integer", "minimum": 1}, "page": {"type": "string"}, "miss_km": {"type": "number"}, "starlink": {"type": "string"}, "other": {"type": "string"}}}
+        },
+        "text": {
+          "type": "object", "additionalProperties": false, "required": ["lead", "caption", "caption_short", "link", "alt"],
+          "properties": {
+            "lead": {"type": "string"},
+            "caption": {"type": "string", "description": "The full caption, the same text as caption.txt."},
+            "caption_short": {"type": "string", "description": "At most 280 characters counting the link as 23."},
+            "link": {"type": "string"},
+            "alt": {"type": "object", "additionalProperties": false, "required": ["link", "feed", "story", "video"], "properties": {"link": {"type": "string"}, "feed": {"type": "string"}, "story": {"type": "string"}, "video": {"type": "string"}}}
+          }
+        },
+        "assets": {
+          "type": "object", "additionalProperties": false, "required": ["link", "feed", "story", "video", "caption"],
+          "properties": {
+            "link": {"$ref": "#/$defs/asset"}, "feed": {"$ref": "#/$defs/asset"}, "story": {"$ref": "#/$defs/asset"},
+            "video": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/asset"}]}, "caption": {"$ref": "#/$defs/asset"}
+          }
+        },
+        "honesty": {"$ref": "#/$defs/honesty"},
+        "source": {
+          "type": "object", "additionalProperties": false, "required": ["summary_file", "summary_sha256", "release_tag", "release_url", "screen_start", "state", "sealed_in"],
+          "properties": {
+            "summary_file": {"type": "string"}, "summary_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "release_tag": {"type": "string", "pattern": "^day-\\d{4}-\\d{2}-\\d{2}$"},
+            "release_url": {"type": "string"}, "screen_start": {"type": "string"}, "state": {"enum": ["attested", "sealed"]}, "sealed_in": {"type": "string"}
+          }
+        }
+      }
+    },
+    "weekly": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "created_at", "week", "week_start", "week_end", "title", "page", "days_included", "days_missing", "counts", "closest", "text", "assets", "honesty", "source"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^weekly-\\d{4}-W\\d{2}$"},
+        "kind": {"const": "weekly"},
+        "created_at": {"type": "string"},
+        "week": {"type": "string", "pattern": "^\\d{4}-W\\d{2}$"},
+        "week_start": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "week_end": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+        "title": {"type": "string"},
+        "page": {"type": "string", "pattern": "^https://dodge\\.gautamkhosla\\.com/share/"},
+        "days_included": {"type": "array", "items": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}},
+        "days_missing": {"type": "array", "items": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}},
+        "counts": {
+          "type": "object", "additionalProperties": false, "required": ["under_5km", "under_1km", "under_0.5km", "daily_screens", "note"],
+          "properties": {"under_5km": {"type": "integer"}, "under_1km": {"type": "integer"}, "under_0.5km": {"type": "integer"}, "daily_screens": {"type": "integer", "minimum": 1}, "note": {"type": "string"}}
+        },
+        "closest": {"type": "array", "maxItems": 5, "items": {"$ref": "#/$defs/pass"}},
+        "text": {
+          "type": "object", "additionalProperties": false, "required": ["lead", "caption", "link", "alt"],
+          "properties": {"lead": {"type": "string"}, "caption": {"type": "string"}, "link": {"type": "string"}, "alt": {"type": "object", "additionalProperties": false, "required": ["feed", "link"], "properties": {"feed": {"type": "string"}, "link": {"type": "string"}}}}
+        },
+        "assets": {
+          "type": "object", "additionalProperties": false, "required": ["feed", "link", "caption"],
+          "properties": {"feed": {"$ref": "#/$defs/asset"}, "link": {"$ref": "#/$defs/asset"}, "caption": {"$ref": "#/$defs/asset"}}
+        },
+        "honesty": {"$ref": "#/$defs/honesty"},
+        "source": {
+          "type": "object", "additionalProperties": false, "required": ["state", "summary_files"],
+          "properties": {
+            "state": {"const": "sealed"},
+            "summary_files": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["day", "file", "sha256"], "properties": {"day": {"type": "string"}, "file": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}}
+          }
+        }
+      }
+    }
+  }
+}
