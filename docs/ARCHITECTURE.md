@@ -1,6 +1,6 @@
 # Architecture
 
-DODGE has five parts. None of them holds a user account or stores personal data, and the only code that runs on request is one small stateless Worker that serves the share pages from GitHub.
+DODGE has five parts. None of them holds a user account or stores personal data, and the only code that runs on request is one small Worker, with no database, that serves the share pages from GitHub.
 
 | Part | Where it runs | What it does |
 |---|---|---|

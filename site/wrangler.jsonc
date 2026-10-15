@@ -1,5 +1,5 @@
 {
-  // DODGE website: static assets on a subdomain of gautamkhosla.com, plus one small stateless Worker for /share/.
+  // DODGE website: static assets on a subdomain of gautamkhosla.com, plus one small Worker for /share/ (no database; it keeps only short-lived copies of public files in the edge cache).
   // The daily data is read from the GitHub repository, so the site never needs redeploying when a new screen lands.
   // The Worker (worker/index.mjs) serves /share and /share/* from GitHub releases and the data branch, so the daily
   // cards, clips and pass pages appear without a deploy either. Everything else is served from ./public as before.
