@@ -6,9 +6,11 @@ import { compile, handle } from "./router.mjs";
 const compiled = compile(ROUTES.routes);
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname;
     if (!path.startsWith("/share")) return env.ASSETS.fetch(request);
-    return handle(request, env, compiled, fetch);
+    // the Cache API keeps whole 200 answers (and 404s for a minute) by this site's address; see router.mjs
+    const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+    return handle(request, env, compiled, fetch, cache, ctx && ctx.waitUntil ? (p) => ctx.waitUntil(p) : null);
   },
 };

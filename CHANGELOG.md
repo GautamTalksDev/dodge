@@ -12,7 +12,8 @@ Nothing here moves a published number. It adds new published files, and changes 
 * A page and a 1200x630 preview image for each of the 30 closest passes, so a shared pass link shows a card. The website's Post buttons now share these pages.
 * A weekly recap card and page, built once per finished ISO week from days whose summary matches their sealed manifest.
 * `share/feed.json` (schema `dodge-share-feed/1`, documented in `docs/DATA.md` and `docs/share-feed.schema.json`) so a posting queue can pick the assets up.
-* A small stateless Worker (`site/worker/`) serving `/share/` from GitHub releases and the `data` branch, so a new day needs no site deploy.
+* A small Worker (`site/worker/`) serving `/share/` from GitHub releases and the `data` branch, so a new day needs no site deploy. It never lets the platform follow a redirect or cache GitHub's answers; it keeps whole 200 answers itself by this site's own address (a 404 for at most a minute), and cuts a body off at 20 MB even when no length is declared.
+* On a pass page and the day page, "No. N" is the pass's place in the website's table even if an earlier row had to be skipped.
 * Pillow (hash-pinned) in `requirements.txt`; ffmpeg is installed with apt in the daily `build` job.
 * `tools/manifest.py` also seals `share-YYYY-MM-DD-*` files. Older manifests are unaffected.
 

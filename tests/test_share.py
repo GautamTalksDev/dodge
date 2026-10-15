@@ -602,6 +602,26 @@ class QuietDays(unittest.TestCase):
         self.assertTrue(all(day == "2026-10-11" for _, day in w.closest), "the newer prediction is kept")
         self.assertEqual(w.totals["days"], 2)
 
+    def test_a_skipped_damaged_row_leaves_the_rows_after_it_at_their_real_place(self):
+        # the website's table counts every row; a row that cannot be paged must not shift the numbers of the rest
+        s = fixture()
+        del s["closest"][1]["starlink"]["id"]
+        flat, _, res = run(self.tmp, s, pages=4)
+        with unittest.mock.patch.object(sd, "PASS_PAGES", 4):
+            d = sd.day_from_summary(s, "c" * 64)
+            clean = sd.day_from_summary(fixture(), "d" * 64)
+        self.assertEqual([p.rank for p in d.pages], [1, 3, 4])
+        self.assertEqual(d.listed, 4)
+        self.assertEqual([p.rank for p in clean.pages], [1, 2, 3, 4])
+        with open(os.path.join(flat, f"share-{DAY}-day.json"), encoding="utf-8") as f:
+            item = json.load(f)
+        self.assertEqual([p["rank"] for p in item["passes"]], [1, 3, 4])
+        third = [p for p in d.pages if p.rank == 3][0]
+        page = read(os.path.join(flat, f"share-{DAY}-p-{third.id}-index.html"))
+        self.assertIn("No. 3 of the 4 closest predicted passes of the day", page)
+        day_page = read(os.path.join(flat, f"share-{DAY}-index.html"))
+        self.assertEqual(re.findall(r'<td class="num">(\d+)</td><td><a href="/share/', day_page), ["1", "3", "4"])
+
     def test_week_with_no_sealed_day_is_skipped_not_faked(self):
         hist = os.path.join(self.tmp, "hist")
         write(hist, shifted(fixture(), "2026-10-06"))  # a summary with no manifest

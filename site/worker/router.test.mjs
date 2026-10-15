@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { compile, resolve, handle, PAGE_HEADERS, FILE_HEADERS, RELEASES, DATA } from "./router.mjs";
+import { compile, resolve, handle, capped, PAGE_HEADERS, FILE_HEADERS, RELEASES, DATA, NOT_FOUND_TTL } from "./router.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const routes = JSON.parse(fs.readFileSync(path.join(here, "routes.json"), "utf8")).routes;
@@ -71,9 +71,11 @@ test("a folder without its slash is redirected, to a path on this site only", as
   }
 });
 
-const up = (body, init = {}, url = "https://objects.githubusercontent.com/abc") => {
+// An upstream answer. With redirect "manual" a response's url is the address that was asked for; pass url to pretend
+// an answer came from somewhere else.
+const up = (body, init = {}, url = null) => {
   const r = new Response(body, init);
-  Object.defineProperty(r, "url", { value: url });
+  if (url) Object.defineProperty(r, "url", { value: url });
   return r;
 };
 
@@ -89,7 +91,9 @@ test("pages carry the site headers plus media-src; files carry a locked-down pol
   assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
   assert.equal(res.headers.get("X-Frame-Options"), "DENY");
   assert.equal(seen[0][0], `${RELEASES}day-${DAY}/share-${DAY}-index.html`);
-  assert.equal(seen[0][1].redirect, "follow");
+  assert.equal(seen[0][1].redirect, "manual", "the platform never follows a redirect");
+  assert.equal(seen[0][1].cache, "no-store", "and never caches an upstream answer");
+  assert.equal(seen[0][1].cf, undefined, "no cacheEverything, no cacheTtl");
 
   res = await handle(new Request(`https://dodge.gautamkhosla.com/share/${DAY}/closest-call-link-1200x630.jpg`), {}, compiled, fetchImpl);
   assert.equal(res.headers.get("Content-Type"), "image/jpeg");
@@ -167,4 +171,115 @@ test("a branded 404 comes from the site's own assets when they are available", a
 test("file headers never include page-only directives and never set cookies", () => {
   assert.ok(!("Set-Cookie" in FILE_HEADERS));
   assert.equal(FILE_HEADERS["Content-Security-Policy"], "default-src 'none'; sandbox");
+});
+
+// ---------------------------------------------------------------- security review (12 Oct): what is cached, and how
+
+/** a stand-in for the Workers Cache API: keyed by URL, refuses a 206 like the real one, records every write */
+function fakeCache() {
+  const m = new Map(), puts = [];
+  return {
+    m, puts,
+    async match(req) { const e = m.get(req.url); return e ? e.clone() : undefined; },
+    async put(req, res) {
+      if (req.method !== "GET") throw new Error("GET only");
+      if (res.status === 206) throw new Error("no partial answers");
+      const bytes = await res.arrayBuffer(); // like the real one: the whole body is read, and an errored body rejects
+      puts.push({ key: req.url, status: res.status, cc: res.headers.get("Cache-Control"), location: res.headers.get("Location") });
+      m.set(req.url, new Response(bytes, { status: res.status, headers: res.headers }));
+    },
+  };
+}
+const SIGNED = "https://release-assets.githubusercontent.com/github-production-release-asset/1/2?sp=r&sv=2018&se=2026-10-12T10%3A05Z&sig=SECRETSIG";
+const ttlOf = (cc) => Math.max(0, ...[...String(cc).matchAll(/(?:s-)?max-age=(\d+)/g)].map((m) => Number(m[1])));
+
+test("security review: a release file is fetched through GitHub's signed address once, served as bytes, and kept only by this site's address", async () => {
+  const cache = fakeCache(), calls = [], waits = [];
+  const fetchImpl = async (u, init) => {
+    calls.push([u, init]);
+    if (u.startsWith(RELEASES)) return up(null, { status: 302, headers: { Location: SIGNED } });
+    if (u === SIGNED) return up("JPEGBYTES", { status: 200, headers: { "Content-Length": "9" } });
+    throw new Error("unexpected " + u);
+  };
+  const req = () => new Request(`https://dodge.gautamkhosla.com/share/${DAY}/closest-call-link-1200x630.jpg`);
+  const res = await handle(req(), {}, compiled, fetchImpl, cache, (p) => waits.push(p));
+  await Promise.all(waits);
+  assert.equal(res.status, 200);
+  assert.equal(await res.text(), "JPEGBYTES");
+  assert.equal(res.headers.get("Location"), null, "the signed address is never passed on");
+  assert.equal(calls.length, 2);
+  for (const [, init] of calls) { assert.equal(init.redirect, "manual"); assert.equal(init.cache, "no-store"); assert.equal(init.cf, undefined); }
+  // one write, by this site's own address; never the signed one, never the redirect
+  assert.deepEqual(cache.puts.map((x) => [x.key, x.status, x.location]), [[`https://dodge.gautamkhosla.com/share/${DAY}/closest-call-link-1200x630.jpg`, 200, null]]);
+  assert.ok(![...cache.m.keys()].some((k) => /githubusercontent|github\.com|sig=/.test(k)));
+  // the next request is served from that copy, without asking GitHub
+  const again = await handle(req(), {}, compiled, fetchImpl, cache);
+  assert.equal(await again.text(), "JPEGBYTES");
+  assert.equal(calls.length, 2);
+});
+
+test("security review: redirects, errors and partial answers are never cached, and a redirect is only followed to GitHub's asset hosts", async () => {
+  const req = (p, init) => new Request("https://dodge.gautamkhosla.com" + p, init);
+  const cases = [
+    [`/share/${DAY}/`, async (u) => (u.startsWith(RELEASES) ? up(null, { status: 302, headers: { Location: "https://evil.example/x" } }) : up("x")), 502],
+    [`/share/${DAY}/`, async (u) => (u.startsWith(RELEASES) ? up(null, { status: 302, headers: { Location: "http://release-assets.githubusercontent.com/x" } }) : up("x")), 502],
+    [`/share/${DAY}/`, async (u) => (u.startsWith(RELEASES) ? up(null, { status: 302, headers: { Location: SIGNED } }) : up(null, { status: 302, headers: { Location: SIGNED + "&again" } })), 502],
+    [`/share/${DAY}/`, async (u) => (u.startsWith(RELEASES) ? up(null, { status: 302, headers: { Location: SIGNED } }) : up("expired", { status: 403 })), 502],
+    [`/share/${DAY}/`, async () => up("boom", { status: 500 }), 502],
+    ["/share/feed.json", async () => up(null, { status: 301, headers: { Location: "https://raw.githubusercontent.com/elsewhere" } }), 502],
+  ];
+  for (const [path, fetchImpl, status] of cases) {
+    const cache = fakeCache();
+    const res = await handle(req(path), {}, compiled, fetchImpl, cache);
+    assert.equal(res.status, status, path);
+    assert.equal(res.headers.get("Cache-Control"), "no-store");
+    assert.equal(cache.puts.length, 0, "nothing kept");
+  }
+  // a range request goes through to the file and is never kept
+  const cache = fakeCache();
+  const ranged = await handle(req(`/share/${DAY}/closest-call.mp4`, { headers: { Range: "bytes=0-2" } }), {}, compiled,
+    async (u) => (u.startsWith(RELEASES) ? up(null, { status: 302, headers: { Location: SIGNED } }) : up("abc", { status: 206, headers: { "Content-Range": "bytes 0-2/10" } })), cache);
+  assert.equal(ranged.status, 206);
+  assert.equal(cache.puts.length, 0);
+});
+
+test("security review: a 404 is kept a minute at most, so a new day's files show up without waiting an hour", async () => {
+  const cache = fakeCache(), waits = [];
+  let n = 0;
+  const fetchImpl = async () => { n += 1; return up("Not Found", { status: 404 }); };
+  const res = await handle(new Request("https://dodge.gautamkhosla.com/share/2026-10-13/"), {}, compiled, fetchImpl, cache, (p) => waits.push(p));
+  await Promise.all(waits);
+  assert.equal(res.status, 404);
+  assert.ok(ttlOf(res.headers.get("Cache-Control")) <= NOT_FOUND_TTL && NOT_FOUND_TTL <= 60);
+  assert.equal(cache.puts.length, 1);
+  assert.ok(ttlOf(cache.puts[0].cc) <= 60, cache.puts[0].cc);
+  assert.doesNotMatch(cache.puts[0].cc, /s-maxage/);
+  assert.equal(n, 1);
+});
+
+test("security review: the 20 MB cap holds with no Content-Length: the body is cut off at the cap and never kept", async () => {
+  const MB = 1024 * 1024;
+  const stream = (chunks, size) => { let i = 0; return new ReadableStream({ pull(c) { if (i++ < chunks) c.enqueue(new Uint8Array(size)); else c.close(); } }); };
+  const fetchFor = (body) => async (u) => (u.startsWith(RELEASES) ? up(null, { status: 302, headers: { Location: SIGNED } }) : up(body, { status: 200 }));
+  const req = () => new Request(`https://dodge.gautamkhosla.com/share/${DAY}/closest-call.mp4`);
+  // 25 MB, nothing declared
+  let cache = fakeCache(), waits = [];
+  const res = await handle(req(), {}, compiled, fetchFor(stream(25, MB)), cache, (p) => waits.push(p));
+  assert.equal(res.status, 200);
+  let got = 0, failed = false;
+  try { const rd = res.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; got += value.byteLength; } } catch (e) { failed = true; }
+  assert.ok(failed, "the stream ends in an error, not in a complete oversize file");
+  assert.ok(got <= 20 * MB, `at most the cap was sent (${got})`);
+  await Promise.all(waits);
+  assert.equal(cache.puts.length, 0, "an oversize body is never kept");
+  // 3 MB, nothing declared: served whole and kept
+  cache = fakeCache(); waits = [];
+  const ok = await handle(req(), {}, compiled, fetchFor(stream(3, MB)), cache, (p) => waits.push(p));
+  assert.equal((await ok.arrayBuffer()).byteLength, 3 * MB);
+  await Promise.all(waits);
+  assert.equal(cache.puts.length, 1);
+  // the helper on its own
+  const r = new Response(capped(stream(3, 10), 25));
+  await assert.rejects(() => r.arrayBuffer());
+  assert.equal(capped(null), null);
 });

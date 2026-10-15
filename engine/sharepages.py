@@ -111,7 +111,7 @@ def pass_page(d, p, rank, og, source):
         ("Starlink satellite", f"{p.starlink_name} (catalog number {p.starlink_id})"),
         ("Other object", f"{p.other_name} (catalog number {p.other_id}{', ' + p.intl if p.intl else ''})"),
         ("Type and owner on record", f"{p.type}, {p.owner_name}"),
-        ("Rank in that screen", f"No. {rank} of the {len(d.pages)} closest predicted passes of the day"),
+        ("Rank in that screen", f"No. {rank} of the {d.listed or len(d.pages)} closest predicted passes of the day"),
     ]
     dl = "".join(f"<dt>{esc(k)}</dt><dd>{esc(v)}</dd>" for k, v in facts)
     day_link = f'<a class="btn" href="/share/{esc(d.day)}/">The day\'s cards</a>'
@@ -163,9 +163,9 @@ def day_page(d, item):
     parts.append(f'<h2>Caption</h2><pre class="caption">{esc(t["caption"])}</pre><p class="acts">{asset_link(a["caption"], "Download caption.txt")}</p>')
     if top:
         parts.append(f'<p class="acts"><a class="btn" href="/share/{esc(d.day)}/p/{esc(top["id"])}/">Open the pass page <span class="arr" aria-hidden="true">&rarr;</span></a></p>')
-    rows = "".join(f'<tr><td class="num">{i + 1}</td><td><a href="/share/{esc(d.day)}/p/{esc(p.id)}/">{esc(p.starlink_name)} and {esc(p.other_name)}</a></td>'
+    rows = "".join(f'<tr><td class="num">{p.rank}</td><td><a href="/share/{esc(d.day)}/p/{esc(p.id)}/">{esc(p.starlink_name)} and {esc(p.other_name)}</a></td>'
                    f'<td class="r num">{esc(sd.fmt_dist(p.miss_km))}</td><td class="r num">{esc(p.tca.strftime("%H:%M"))} UTC</td></tr>'
-                   for i, p in enumerate(d.pages))
+                   for p in d.pages)
     if rows:
         parts.append(f'<h2>The closest passes of the day</h2><div class="table-wrap"><table class="data"><thead><tr><th>No.</th><th>Pass</th>'
                      f'<th class="r">Predicted miss</th><th class="r">Time</th></tr></thead><tbody>{rows}</tbody></table></div>')

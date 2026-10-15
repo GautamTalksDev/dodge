@@ -16,7 +16,7 @@ import hashlib
 import json
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 
 SITE = "https://dodge.gautamkhosla.com"
@@ -205,6 +205,7 @@ class Pass:
     alt: float
     has_place: bool
     crossing_deg: float
+    rank: int = 0         # 1-based place in the day's closest list (the website's table row); 0 until load_day sets it
 
 
 def pass_id(starlink_id, other_id, tca):
@@ -280,9 +281,10 @@ class Day:
     others: int
     top: "Pass | None"
     scope: str            # "sub-km": closest pass is under 1 km; "under-5km": none under 1 km; "none": no pass under 5 km
-    pages: tuple          # Pass objects that get their own page (the closest PASS_PAGES)
+    pages: tuple          # Pass objects that get their own page (the closest PASS_PAGES), each with its rank
     source_sha256: str
     generated_at: str
+    listed: int = 0       # how many rows the website's table lists for the day (a skipped row still counts)
 
 
 def load_day(path):
@@ -331,11 +333,12 @@ def day_from_summary(s, sha):
     passes = []
     for i, e in enumerate(closest[:PASS_PAGES]):
         try:
-            passes.append(norm_pass(e))
+            passes.append(replace(norm_pass(e), rank=i + 1))
         except ShareError:
             if i == 0:
                 raise
-            # A damaged later row costs that row its page, never the day's card.
+            # A damaged later row costs that row its page, never the day's card. The rows after it keep the place
+            # the website's table gives them (rank), so "No. N" on a page is always that row's real position.
             continue
     misses = [e.get("miss_km") for e in closest if isinstance(e, dict)]
     if not all(_num(x) for x in misses) or min(misses) != passes[0].miss_km:
@@ -351,7 +354,8 @@ def day_from_summary(s, sha):
             raise ShareError("totals say passes under 1 km exist but the closest list has none")
     if top.miss_km >= 5.0 or n5 == 0:
         raise ShareError("closest pass is not under 5 km")
-    return Day(day, started, n5, n1, n05, st["starlink"], st["others"], top, scope, tuple(passes), sha, gen)
+    return Day(day, started, n5, n1, n05, st["starlink"], st["others"], top, scope, tuple(passes), sha, gen,
+               min(len(closest), PASS_PAGES))
 
 
 # --- words -----------------------------------------------------------------

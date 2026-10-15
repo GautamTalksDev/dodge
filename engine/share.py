@@ -167,7 +167,7 @@ def build_day(out, d, make_video, state="attested"):
     text = {"lead": sd.lead_sentence(d), "caption": cap, "caption_short": sd.caption_short(d),
             "link": sd.pass_link(d.day, d.top) if d.top else sd.day_link(d.day),
             "alt": {k: sd.alt_text(d, k) for k in ("link", "feed", "story", "video")}}
-    ogs = build_pass_pages(out, d, [(i + 1, p) for i, p in enumerate(d.pages)], state)
+    ogs = build_pass_pages(out, d, [(p.rank, p) for p in d.pages], state)
     item = {
         "id": f"daily-{d.day}", "kind": "daily", "created_at": d.generated_at, "day": d.day,
         "title": f"Closest call of the day, {sd.fmt_date(d.day)}", "page": sd.day_link(d.day), "scope": d.scope,
@@ -184,8 +184,8 @@ def build_day(out, d, make_video, state="attested"):
         top = pass_summary(d.day, d.top)
         top["og_image"] = ogs[d.top.id]
         item["pass"] = top
-        item["passes"] = [{"id": p.id, "rank": i + 1, "page": sd.pass_link(d.day, p), "miss_km": p.miss_km,
-                           "starlink": p.starlink_name, "other": p.other_name} for i, p in enumerate(d.pages)]
+        item["passes"] = [{"id": p.id, "rank": p.rank, "page": sd.pass_link(d.day, p), "miss_km": p.miss_km,
+                           "starlink": p.starlink_name, "other": p.other_name} for p in d.pages]
     out.write(f"{base}/day.json", dump_json(item))
     out.write(f"{base}/", sp.day_page(d, item))
     return item
