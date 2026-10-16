@@ -35,6 +35,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       SEAL_INPUT: ${{ inputs.seal_day }}
+    outputs:
+      seal: ${{ steps.seal.outcome }}
     steps:
       - uses: step-security/harden-runner@351661ca32ac09a36dc5ee2d536e3128f2a3c8ed # v2.22.0
         with:
@@ -59,7 +61,17 @@ jobs:
         run: |
           .venv/bin/python engine/daily.py work out
           test -s out/SCREEN_DAY
+          D=$(cat out/SCREEN_DAY)
+          for f in "out/days/$D.json" "out/events-$D.json.gz" out/latest.json out/replay.json out/starlink.json; do
+            test -s "$f" || { echo "::error::the screen did not write $f"; exit 1; }
+          done
+      # A seal problem never stops the day's screen from publishing: the step fails on its own, and the publish job
+      # fails at the very end so the problem is still loud. Recovery: docs/VERIFYING.md, "When a seal fails".
       - name: Build the seal for the finished day
+        id: seal
+        continue-on-error: true
+        env:
+          GENESIS_DAY: "2026-10-07"
         run: |
           SEAL="${SEAL_INPUT:-$(date -u -d yesterday +%F)}"
           if ! [[ "$SEAL" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "bad seal_day"; exit 1; fi
@@ -81,6 +93,9 @@ jobs:
             gh release download "day-$PREV" -D prev -p "manifest-*"
           elif [ "$PS" = open ]; then
             echo "::error::day-$PREV exists but is not sealed, so day-$SEAL cannot be chained to it"; exit 1
+          elif [ "$SS" = open ] && [ "$SEAL" != "$GENESIS_DAY" ]; then
+            # only the first day of the chain may have no previous link; a missing day must not restart the chain quietly
+            echo "::error::day-$PREV has no release, so day-$SEAL cannot be chained (genesis is $GENESIS_DAY)"; exit 1
           fi
           if [ "$SS" = open ] && ls seal/* >/dev/null 2>&1; then
             python3 tools/manifest.py "$SEAL" seal "prev/manifest-$PREV.json"
@@ -172,7 +187,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: attest
+    needs: [build, attest]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -244,3 +259,12 @@ jobs:
         run: |
           echo "::error::Share assets were not published today. The daily data was."
           exit 1
+      - name: Fail loudly if the seal did not run cleanly
+        if: always()
+        env:
+          SEAL_OUTCOME: ${{ needs.build.outputs.seal }}
+        run: |
+          if [ "$SEAL_OUTCOME" != "success" ]; then
+            echo "::error::the seal step ended with '$SEAL_OUTCOME'; the screen was published, the finished day was not sealed. See docs/VERIFYING.md, When a seal fails."
+            exit 1
+          fi

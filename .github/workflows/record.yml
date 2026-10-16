@@ -37,8 +37,13 @@ jobs:
           mkdir -p work
           # Only a release that does not exist is a first run. Any other failure stops here, so a run never replaces
           # the day's file with only its own rows.
-          if out=$(gh release view "day-$D" --json tagName 2>&1); then
-            gh release download "day-$D" -D work -p "gp-*" -p "satcat-*" -p "supgp-sources-*"
+          if out=$(gh release view "day-$D" --json assets -q ".assets[].name" 2>&1); then
+            # the screen may have created the release before any recording: download only when recordings exist
+            if echo "$out" | grep -qE '^(gp|satcat|supgp-sources)-'; then
+              gh release download "day-$D" -D work -p "gp-*" -p "satcat-*" -p "supgp-sources-*"
+            else
+              echo "day-$D has no recordings yet"
+            fi
           elif echo "$out" | grep -qi "release not found"; then
             echo "first run of $D"
           else

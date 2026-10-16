@@ -83,6 +83,7 @@ def main(folder, allow_missing=False):
             prev_path = by_day.get(m.get("previous")["day"])
             if prev_path is None:
                 link = f"previous day {(m.get('previous') or {})['day']} not downloaded"
+                missing += 1
             elif sha256_file(prev_path) != m.get("previous")["sha256"]:
                 print(f"BROKEN CHAIN at {m['day']}: previous manifest {(m.get('previous') or {})['day']} changed")
                 bad += 1

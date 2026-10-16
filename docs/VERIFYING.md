@@ -23,7 +23,7 @@ python tools/verify.py check
 OK
 ```
 
-`verify.py` uses no network and no dependencies. A file the manifest lists but that is not in the folder is reported as MISSING and the check fails (exit 3) unless you pass `--allow-missing`. For each day it confirms that every file matches its manifest, and that the manifest names the exact SHA-256 of the previous day's manifest. If anyone changed an earlier file, the chain breaks from that day on.
+`verify.py` uses no network and no dependencies. Only the genesis day (2026-10-07) has no previous link; the publishing workflow refuses to seal any other day without one. A file the manifest lists but that is not in the folder is reported as MISSING and the check fails (exit 3) unless you pass `--allow-missing`. For each day it confirms that every file matches its manifest, and that the manifest names the exact SHA-256 of the previous day's manifest. If anyone changed an earlier file, the chain breaks from that day on.
 
 ## 3. Check who produced it
 
@@ -80,3 +80,7 @@ sha256sum share-2026-10-11-caption.txt
 ```
 
 Every asset in [`share/feed.json`](https://dodge.gautamkhosla.com/share/feed.json) lists its `sha256`, and every entry lists the `summary_sha256` of the summary it was made from. That hash must equal `sha256sum summary-2026-10-11.json`. To rebuild the assets yourself, run `python engine/share.py summary-2026-10-11.json out` (needs the pinned Pillow from `requirements.txt`, and ffmpeg for the clip). The same summary gives the same cards, captions and pages; the clip's bytes depend on the ffmpeg version.
+
+## When a seal fails
+
+The daily screen still publishes; the workflow run fails at its last step with "the seal step ended with ...". Each day can only be sealed after the day before it. To recover, run the `screen` workflow by hand with `seal_day` set to the oldest unsealed day, wait for it to finish, and repeat for each later day in order. A day that has no release at all cannot be chained: the chain stops there, and that is reported, not hidden.
