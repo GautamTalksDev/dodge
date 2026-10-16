@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { compile, resolve, handle, capped, PAGE_HEADERS, FILE_HEADERS, RELEASES, DATA, NOT_FOUND_TTL } from "./router.mjs";
+import { compile, resolve, handle, realDay, capped, PAGE_HEADERS, FILE_HEADERS, RELEASES, DATA, NOT_FOUND_TTL } from "./router.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const routes = JSON.parse(fs.readFileSync(path.join(here, "routes.json"), "utf8")).routes;
@@ -282,4 +282,30 @@ test("security review: the 20 MB cap holds with no Content-Length: the body is c
   const r = new Response(capped(stream(3, 10), 25));
   await assert.rejects(() => r.arrayBuffer());
   assert.equal(capped(null), null);
+});
+
+test("gate 16 Oct: made-up or far-future dates never reach GitHub", async () => {
+  let called = 0;
+  const fetchImpl = async () => { called++; return new Response("x"); };
+  for (const p of ["/share/9999-99-99/", "/share/2026-02-30/day.json", "/share/2026-13-01/", "/share/2025-12-31/", "/share/2999-01-01/caption.txt"]) {
+    const res = await handle(new Request("https://dodge.gautamkhosla.com" + p), {}, compiled, fetchImpl);
+    assert.equal(res.status, 404, p);
+  }
+  assert.equal(called, 0);
+  assert.equal(realDay("/share/2026-10-11/", Date.UTC(2026, 9, 16)), true);
+  assert.equal(realDay("/share/2026-10-18/", Date.UTC(2026, 9, 16)), false);
+});
+
+test("gate 16 Oct: bytes=0- is a whole request and is kept in the cache; the 301 is cacheable only an hour", async () => {
+  const seen = [];
+  const cache = { m: new Map(), async match(k) { return this.m.get(typeof k === "string" ? k : k.url)?.clone(); }, async put(k, v) { this.m.set(typeof k === "string" ? k : k.url, v); } };
+  const fetchImpl = async (u, init) => { seen.push(init.headers.get("Range")); return new Response("abc", { status: 200, headers: { "Content-Length": "3" } }); };
+  const waits = [];
+  const res = await handle(new Request(`https://dodge.gautamkhosla.com/share/${DAY}/caption.txt`, { headers: { Range: "bytes=0-" } }), {}, compiled, fetchImpl, cache, (p) => waits.push(p));
+  await Promise.all(waits);
+  assert.equal(res.status, 200);
+  assert.equal(seen[0], null);
+  assert.equal(cache.m.size, 1);
+  const r301 = await handle(new Request(`https://dodge.gautamkhosla.com/share/${DAY}`), {}, compiled, fetchImpl);
+  assert.equal(r301.headers.get("Cache-Control"), "public, max-age=3600");
 });

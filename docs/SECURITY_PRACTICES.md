@@ -74,3 +74,5 @@ CelesTrak is a free service run for the community. The recorder makes one reques
 * Secret scanning and push protection; Dependabot alerts and security updates; private vulnerability reporting.
 * Ruleset on `main`: require pull requests, required status checks (`ci`, `codeql`), block force pushes and deletion, linear history.
 * Passkey 2FA on GitHub and Cloudflare.
+
+* **Share Worker abuse limits (gate 16 Oct):** a /share/ date must be a real calendar day no later than tomorrow (UTC), so invented paths never reach GitHub; a whole-file video request (bytes=0-) is served from the cache. A Cloudflare rate-limiting rule on /share/* (60 requests per minute per IP) is part of the production deploy steps.

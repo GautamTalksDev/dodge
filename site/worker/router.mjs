@@ -99,6 +99,18 @@ export function capped(body, max = MAX_BYTES) {
   }));
 }
 
+// Gate 16 Oct: a /share/YYYY-MM-DD/ path must name a real calendar day, no later than tomorrow (UTC), so made-up
+// dates never reach GitHub.
+export function realDay(pathname, now = Date.now()) {
+  const m = /^\/share\/(\d{4})-(\d{2})-(\d{2})\//.exec(pathname);
+  if (!m) return true;
+  const [y, mo, d] = [+m[1], +m[2], +m[3]];
+  const t = Date.UTC(y, mo - 1, d);
+  const dt = new Date(t);
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return false;
+  return y >= 2026 && t <= now + 86400000;
+}
+
 const hostOf = (u) => { try { return new URL(u).hostname; } catch (e) { return null; } };
 
 // The upstream answer for r, or null when it is not one we serve. A release download answers with a redirect to a
@@ -123,7 +135,7 @@ async function upstream(r, headers, fetchImpl) {
 export async function handle(request, env, compiled, fetchImpl, cache = null, waitUntil = null) {
   if (request.method !== "GET" && request.method !== "HEAD") return plain(405, "Method not allowed", { Allow: "GET, HEAD" });
   const url = new URL(request.url);
-  const r = resolve(compiled, url.pathname);
+  const r = realDay(url.pathname) ? resolve(compiled, url.pathname) : null;
   if (!r) {
     if (!url.pathname.endsWith("/") && resolve(compiled, url.pathname + "/")) {
       return new Response(null, { status: 301, headers: { Location: url.pathname + "/", "Cache-Control": "public, max-age=3600" } });
@@ -132,7 +144,8 @@ export async function handle(request, env, compiled, fetchImpl, cache = null, wa
   }
   const headers = new Headers();
   const range = request.headers.get("Range");
-  const ranged = !r.page && !!range && /^bytes=\d{0,12}-\d{0,12}$/.test(range);
+  // "bytes=0-" asks for the whole file, so it is served (and kept) as a whole request.
+  const ranged = !r.page && !!range && range !== "bytes=0-" && /^bytes=\d{0,12}-\d{0,12}$/.test(range);
   if (ranged) headers.set("Range", range);
   const head = (res) => (request.method === "HEAD" ? new Response(null, { status: res.status, headers: res.headers }) : res);
   // Our own cache, keyed by this site's address (never GitHub's, and never a signed one): whole 200 answers for their
