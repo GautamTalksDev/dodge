@@ -411,6 +411,8 @@ class SharedTests(Shared):
         other = os.path.join(folder, "share-2026-10-10-index.html")
         with open(other, "w") as f:
             f.write("another day")
+        os.environ["DODGE_GENESIS_DAY"] = DAY  # a single test day is its own genesis
+        self.addCleanup(os.environ.pop, "DODGE_GENESIS_DAY", None)
         m = manifest.build(DAY, folder)
         listed = set(m["files"])
         self.assertIn(f"share-{DAY}-closest-call-link-1200x630.jpg", listed)

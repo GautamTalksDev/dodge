@@ -84,3 +84,5 @@ Every asset in [`share/feed.json`](https://dodge.gautamkhosla.com/share/feed.jso
 ## When a seal fails
 
 The daily screen still publishes; the workflow run fails at its last step with "the seal step ended with ...". Each day can only be sealed after the day before it. To recover, run the `screen` workflow by hand with `seal_day` set to the oldest unsealed day, wait for it to finish, and repeat for each later day in order. A day that has no release at all cannot be chained: the chain stops there, and that is reported, not hidden.
+
+Two runs can never overlap on the same release: `record` and `screen` each queue in their own group, `record` writes only the recordings of the day it fetched, and `screen` seals only the day before its own screen day. If a whole UTC day has no release at all, the chain cannot continue past it; restarting it is a maintainer decision (a published, attested gap notice), not something the workflow does on its own.

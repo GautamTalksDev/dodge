@@ -42,11 +42,20 @@ class GateOct16(unittest.TestCase):
                     f.write(n)
             subprocess.run([sys.executable, os.path.join(tool, "manifest.py"), "2026-10-15", d, os.path.join(d, "none.json")], check=True, capture_output=True)
             os.remove(os.path.join(d, "events-2026-10-15.json.gz"))
-            r = subprocess.run([sys.executable, os.path.join(tool, "verify.py"), d], capture_output=True, text=True)
+            env = dict(os.environ, DODGE_GENESIS_DAY="2026-10-15")
+            r = subprocess.run([sys.executable, os.path.join(tool, "verify.py"), d], capture_output=True, text=True, env=env)
             self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
             self.assertIn("MISSING events-2026-10-15.json.gz", r.stdout)
-            r = subprocess.run([sys.executable, os.path.join(tool, "verify.py"), d, "--allow-missing"], capture_output=True, text=True)
+            r = subprocess.run([sys.executable, os.path.join(tool, "verify.py"), d, "--allow-missing"], capture_output=True, text=True, env=env)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            # without the genesis override, a day after 2026-10-07 with no previous link is reported
+            plain = {k: v for k, v in os.environ.items() if k != "DODGE_GENESIS_DAY"}
+            r = subprocess.run([sys.executable, os.path.join(tool, "verify.py"), d, "--allow-missing"], capture_output=True, text=True, env=plain)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("UNCHAINED 2026-10-15", r.stdout)
+            os.rename(os.path.join(d, "manifest-2026-10-15.json"), os.path.join(d, "manifest-2026-10-14.json"))
+            r = subprocess.run([sys.executable, os.path.join(tool, "verify.py"), d, "--allow-missing"], capture_output=True, text=True, env=env)
+            self.assertIn("says it is the manifest of 2026-10-15", r.stdout)
 
 
 if __name__ == "__main__":

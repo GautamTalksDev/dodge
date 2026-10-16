@@ -26,6 +26,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from manifest import sha256_file  # noqa: E402
 
 
+GENESIS_DAY = "2026-10-07"  # the first sealed day; every later manifest must link to the day before it
+
+
 def load_manifest(path):
     """Parse a manifest, or return None if it is not a well-formed DODGE manifest.
 
@@ -64,6 +67,10 @@ def main(folder, allow_missing=False):
             print(f"MALFORMED {os.path.basename(path)}")
             bad += 1
             continue
+        if os.path.basename(path) != f"manifest-{m['day']}.json":
+            print(f"MISMATCH {os.path.basename(path)} says it is the manifest of {m['day']}")
+            bad += 1
+            continue
         by_day[m["day"]] = path
         checked = 0
         for name, meta in m["files"].items():
@@ -79,6 +86,9 @@ def main(folder, allow_missing=False):
             else:
                 checked += 1
         link = "first link"
+        if not m.get("previous") and m["day"] != os.environ.get("DODGE_GENESIS_DAY", GENESIS_DAY):
+            print(f"UNCHAINED {m['day']}: only the genesis day {os.environ.get("DODGE_GENESIS_DAY", GENESIS_DAY)} may have no previous link")
+            bad += 1
         if m.get("previous"):
             prev_path = by_day.get(m.get("previous")["day"])
             if prev_path is None:

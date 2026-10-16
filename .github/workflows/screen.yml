@@ -24,7 +24,8 @@ on:
         default: ""
 permissions: {}
 concurrency:
-  group: data-publish
+  # Its own group: a queued record run must never cancel a pending screen (GitHub keeps one pending run per group).
+  group: screen-publish
   cancel-in-progress: false
 jobs:
   build:
@@ -73,10 +74,12 @@ jobs:
         env:
           GENESIS_DAY: "2026-10-07"
         run: |
-          SEAL="${SEAL_INPUT:-$(date -u -d yesterday +%F)}"
+          # The day before the screen's own day, never the clock: a run that crosses midnight must not seal the day it publishes.
+          SCREEN_DAY=$(cat out/SCREEN_DAY)
+          SEAL="${SEAL_INPUT:-$(date -u -d "$SCREEN_DAY -1 day" +%F)}"
           if ! [[ "$SEAL" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then echo "bad seal_day"; exit 1; fi
           # Only finished days can be sealed: today still receives recordings and its screen.
-          if [[ ! "$SEAL" < "$(date -u +%F)" ]]; then echo "seal_day must be before today (UTC)"; exit 1; fi
+          if [[ ! "$SEAL" < "$(date -u +%F)" ]] || [[ ! "$SEAL" < "$SCREEN_DAY" ]]; then echo "seal_day must be before today and before the screen day (UTC)"; exit 1; fi
           PREV=$(date -u -d "$SEAL -1 day" +%F)
           mkdir -p seal prev
           # gate 16 Oct: a sealed day is final; a release that exists must be read in full; only "not found" means no release.
@@ -216,6 +219,8 @@ jobs:
           gh release upload "day-$D" --repo "$GITHUB_REPOSITORY" --clobber \
             "out/events-$D.json.gz" "out/summary-$D.json" "out/SHA256SUMS-$D" "out/attestation-$D.sigstore.json" "out/provenance-$D.intoto.jsonl"
       - name: Seal the finished day
+        id: sealup
+        continue-on-error: true
         run: |
           if [ -f out/SEAL_DAY ]; then
             S=$(cat out/SEAL_DAY)
@@ -263,7 +268,12 @@ jobs:
         if: always()
         env:
           SEAL_OUTCOME: ${{ needs.build.outputs.seal }}
+          SEAL_UPLOAD: ${{ steps.sealup.outcome }}
         run: |
+          if [ "$SEAL_UPLOAD" = "failure" ]; then
+            echo "::error::the seal manifest could not be uploaded; the screen was published. See docs/VERIFYING.md, When a seal fails."
+            exit 1
+          fi
           if [ "$SEAL_OUTCOME" != "success" ]; then
             echo "::error::the seal step ended with '$SEAL_OUTCOME'; the screen was published, the finished day was not sealed. See docs/VERIFYING.md, When a seal fails."
             exit 1
