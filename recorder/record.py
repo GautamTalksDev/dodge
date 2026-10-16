@@ -14,6 +14,7 @@ Standard library only, so the CI runner needs nothing installed.
 """
 import csv
 import gzip
+import zlib
 import io
 import json
 import os
@@ -48,6 +49,7 @@ KEEP = (
 )
 
 
+MAX_BODY = 256 * 1024 * 1024  # bytes; a larger answer is treated as a failed fetch
 RETRY_WAIT = (20, 60, 120)  # seconds between attempts when CelesTrak is slow or briefly down
 
 
@@ -61,9 +63,14 @@ def fetch(url):
     for attempt in range(len(RETRY_WAIT) + 1):
         try:
             with urllib.request.urlopen(req, timeout=120) as r:
-                body = r.read()
+                body = r.read(MAX_BODY + 1)
+                if len(body) > MAX_BODY:
+                    return 0, b""
                 if r.headers.get("Content-Encoding") == "gzip":
-                    body = gzip.decompress(body)
+                    d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                    body = d.decompress(body, MAX_BODY + 1)
+                    if len(body) > MAX_BODY or d.unconsumed_tail:
+                        return 0, b""
                 return r.status, body
         except urllib.error.HTTPError as e:
             if e.code < 500 or attempt == len(RETRY_WAIT):
@@ -112,6 +119,10 @@ def main(workdir):
                 # CelesTrak answers some errors with 200 and plain text.
                 info["error"] = body[:120].decode("utf-8", "replace")
                 data = []
+            if not isinstance(data, list):
+                info["error"] = "answer was not a list"
+                data = []
+            data = [o for o in data if isinstance(o, dict)]
             new = 0
             for o in data:
                 rec = {k: o.get(k) for k in KEEP}
@@ -135,8 +146,12 @@ def main(workdir):
     satcat_path = os.path.join(workdir, f"satcat-{day}.csv.gz")
     if not os.path.exists(satcat_path):
         status, body = fetch(SATCAT)
-        if status == 200 and body.startswith(b"OBJECT_NAME,"):
-            n = sum(1 for _ in csv.reader(io.StringIO(body.decode("utf-8")))) - 1
+        try:
+            text = body.decode("utf-8") if status == 200 and body.startswith(b"OBJECT_NAME,") else None
+        except UnicodeDecodeError:
+            text = None
+        if text is not None:
+            n = sum(1 for _ in csv.reader(io.StringIO(text))) - 1
             with gzip.open(satcat_path, "wb", compresslevel=9) as f:
                 f.write(body)
             run["satcat"] = {"status": status, "objects": n}

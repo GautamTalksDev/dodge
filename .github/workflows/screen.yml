@@ -56,7 +56,9 @@ jobs:
             gh release download "day-$d" -D work -p "gp-*" -p "satcat-*" -p "supgp-sources-*" 2>/dev/null || echo "no data for $d"
           done
       - name: Screen and attribute
-        run: .venv/bin/python engine/daily.py work out
+        run: |
+          .venv/bin/python engine/daily.py work out
+          test -s out/SCREEN_DAY
       - name: Build the seal for the finished day
         run: |
           SEAL="${SEAL_INPUT:-$(date -u -d yesterday +%F)}"
@@ -65,9 +67,22 @@ jobs:
           if [[ ! "$SEAL" < "$(date -u +%F)" ]]; then echo "seal_day must be before today (UTC)"; exit 1; fi
           PREV=$(date -u -d "$SEAL -1 day" +%F)
           mkdir -p seal prev
-          gh release download "day-$SEAL" -D seal -p "gp-*" -p "satcat-*" -p "supgp-sources-*" -p "events-*" -p "summary-*" -p "share-*" 2>/dev/null || true
-          gh release download "day-$PREV" -D prev -p "manifest-*" 2>/dev/null || true
-          if ls seal/* >/dev/null 2>&1; then
+          # gate 16 Oct: a sealed day is final; a release that exists must be read in full; only "not found" means no release.
+          state() { local o; if o=$(gh release view "$1" --json assets -q ".assets[].name" 2>&1); then
+              if echo "$o" | grep -q "^manifest-"; then echo sealed; else echo open; fi
+            elif echo "$o" | grep -qi "release not found"; then echo none; else echo "::error::could not read $1: $o" >&2; echo error; fi; }
+          SS=$(state "day-$SEAL"); PS=$(state "day-$PREV")
+          if [ "$SS" = error ] || [ "$PS" = error ]; then exit 1; fi
+          if [ "$SS" = sealed ]; then echo "day-$SEAL is already sealed; nothing to do"; SS=none; fi
+          if [ "$SS" = open ]; then
+            gh release download "day-$SEAL" -D seal -p "gp-*" -p "satcat-*" -p "supgp-sources-*" -p "events-*" -p "summary-*" -p "share-*"
+          fi
+          if [ "$PS" = sealed ]; then
+            gh release download "day-$PREV" -D prev -p "manifest-*"
+          elif [ "$PS" = open ]; then
+            echo "::error::day-$PREV exists but is not sealed, so day-$SEAL cannot be chained to it"; exit 1
+          fi
+          if [ "$SS" = open ] && ls seal/* >/dev/null 2>&1; then
             python3 tools/manifest.py "$SEAL" seal "prev/manifest-$PREV.json"
             cp "seal/manifest-$SEAL.json" out/
             echo "$SEAL" > out/SEAL_DAY
@@ -123,9 +138,13 @@ jobs:
       - name: SHA256SUMS over everything published today
         id: sums
         run: |
-          D=$(date -u +%F)
+          # The day the screen ran (written by daily.py), never the clock now: a run that crosses midnight keeps its day.
+          D=$(cat out/SCREEN_DAY)
+          [[ "$D" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad SCREEN_DAY"; exit 1; }
           cd out
-          sha256sum events-*.json.gz latest.json replay.json starlink.json days/*.json manifest-*.json share-* 2>/dev/null > "SHA256SUMS-$D" || true
+          # summary-D.json is the published name of days/D.json, so the documented sha256sum -c covers it too.
+          cp "days/$D.json" "summary-$D.json"
+          sha256sum events-*.json.gz latest.json replay.json starlink.json days/*.json "summary-$D.json" manifest-*.json share-* 2>/dev/null > "SHA256SUMS-$D" || true
           cat "SHA256SUMS-$D"
           test -s "SHA256SUMS-$D"
           echo "day=$D" >> "$GITHUB_OUTPUT"
@@ -185,7 +204,12 @@ jobs:
         run: |
           if [ -f out/SEAL_DAY ]; then
             S=$(cat out/SEAL_DAY)
-            gh release upload "day-$S" --repo "$GITHUB_REPOSITORY" --clobber "out/manifest-$S.json"
+            [[ "$S" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad SEAL_DAY"; exit 1; }
+            # never replace a seal: a second manifest would break the next day's link
+            if gh release view "day-$S" --repo "$GITHUB_REPOSITORY" --json assets -q ".assets[].name" | grep -q "^manifest-"; then
+              echo "::error::day-$S is already sealed"; exit 1
+            fi
+            gh release upload "day-$S" --repo "$GITHUB_REPOSITORY" "out/manifest-$S.json"
             echo "sealed day-$S (attested in day-$D)"
           fi
       - name: Share assets into the day's release (only what the attestation covers)

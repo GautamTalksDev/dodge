@@ -89,6 +89,9 @@ def main(work, out):
                   "epoch": e["other"]["EPOCH"], "src": e["other"]["src"]},
     } for e in events]
     day = t0.strftime("%Y-%m-%d")
+    stats["rejected_rows"] = getattr(rows, "rejected", 0)
+    with open(os.path.join(out, "SCREEN_DAY"), "w") as f:
+        f.write(day + "\n")
     raw = os.path.join(out, f"screen-{day}.json")
     with open(raw, "w") as f:
         json.dump({"stats": stats, "events": slim, "screened_others": screened}, f)

@@ -6,10 +6,10 @@ What DODGE does to stay trustworthy, and the standard each control comes from. T
 
 | Risk | Control in this repository |
 |---|---|
-| CICD-SEC-1 Insufficient flow control | `main` protected by a ruleset: pull requests, required checks, no force pushes or deletion |
+| CICD-SEC-1 Insufficient flow control | `main` protected by a ruleset: pull requests, required checks, no force pushes or deletion. One bypass: the GitHub Actions app may push the 4-hourly run log (`data/runs.ndjson`) from `record.yml` |
 | CICD-SEC-2 Inadequate identity and access | One maintainer, passkey 2FA on GitHub and Cloudflare. No personal access tokens in workflows |
 | CICD-SEC-3 Dependency chain abuse | Actions pinned to full commit SHAs. Python dependencies pinned with hashes and installed with `--require-hashes --no-deps`. Dependabot with a 7 day cooldown |
-| CICD-SEC-4 Poisoned pipeline execution | No `pull_request_target` or `workflow_run`. Untrusted values reach shell only through `env:`, never `${{ }}` inside `run:`. Fork pull requests run `ci.yml` only, read-only |
+| CICD-SEC-4 Poisoned pipeline execution | No `pull_request_target` or `workflow_run`. Untrusted values reach shell only through `env:`, never `${{ }}` inside `run:`. Fork pull requests run only `pull_request` workflows (ci, codeql, cflite, dependency-review, zizmor), with read-only tokens |
 | CICD-SEC-5 Insufficient pipeline access control | Top-level `permissions: {}`. Jobs that run third-party code (numpy, sgp4, Pillow, ffmpeg) hold `contents: read` only. Writing happens in separate `publish` jobs that run no third-party code |
 | CICD-SEC-6 Insufficient credential hygiene | No long-lived secrets in workflows. `persist-credentials: false` on every checkout. Secret scanning with push protection |
 | CICD-SEC-7 Insecure system configuration | GitHub-hosted runners only. `step-security/harden-runner` audits every outbound connection |
@@ -57,7 +57,7 @@ Text from the catalogue is never trusted: names are reduced to a short ASCII sub
 ## 4. Website (OWASP ASVS 5.0, Level 1, with Level 2 for V3)
 
 * **Content Security Policy:** `default-src 'none'`, then only what the page needs. Scripts, styles and fonts from the site itself; data from `raw.githubusercontent.com`; Cloudflare's analytics beacon. No inline scripts or styles: dynamic values are set through the CSSOM.
-* **Trusted Types:** `require-trusted-types-for 'script'` with one named policy, `dodge`. HTML reaches the page only through it, and every data value is escaped before it is placed in a template. Satellite names come from a third party and are treated as untrusted text.
+* **Trusted Types:** `require-trusted-types-for 'script'` with one named policy, `dodge`. HTML reaches the page only through it. The policy itself passes strings through: the protection is that every data value is escaped (`esc()`) before it is placed in a template, and Trusted Types stops any other code path from writing HTML. Satellite names come from a third party and are treated as untrusted text.
 * **Other headers:** HSTS (two years, subdomains), `X-Content-Type-Options`, `X-Frame-Options: DENY` and `frame-ancestors 'none'`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and a `Permissions-Policy` that turns off every powerful feature. These follow the OWASP Secure Headers Project.
 * **The `/share/` Worker** (`site/worker/`): no secrets, no database, no logging of its own, nothing about visitors; the only thing it keeps is a short-lived copy of a public file in Cloudflare's edge cache (below). A request can only reach a URL that one of the anchored patterns in `routes.json` builds from digits, a week label or a fixed file name; everything else is a 404 before any upstream request. It takes the Content-Type from the file extension, never from upstream, and adds the site's security headers (the page policy equals `_headers` plus `media-src 'self'` so the day page can play its clip; files get `default-src 'none'; sandbox`). The platform never follows a redirect for it (`redirect: "manual"`) and its own fetch cache is off (`cache: "no-store"`, no `cacheEverything`): a release download answers with one redirect to GitHub's short-lived signed address, which the Worker fetches itself, once, only if it is https on `release-assets.githubusercontent.com` or `objects.githubusercontent.com`; that address is never passed on and never cached. A body is cut off at 20 MB even when upstream declares no length. The Worker keeps copies itself with the Cache API, by this site's own address only: a whole 200 answer for as long as its `Cache-Control` says (5 minutes for the data branch, one hour for release files) and a 404 for at most 60 seconds, so a new day's files appear without a deploy. A redirect, a partial answer, an error or a body that was cut off is never kept. Upstream errors become a plain 404 or 502. Tests (`node --test site/worker/router.test.mjs`) cover the route table, rejected paths, header parity with `_headers`, ranges and error handling.
 * **Share pages** carry no script, no inline style, no form and no third-party request: they load `/styles.css` and `/share.css` from the site and nothing else.
@@ -66,13 +66,13 @@ Text from the catalogue is never trusted: names are reduced to a short ASCII sub
 
 ## 5. Upstream etiquette (availability)
 
-CelesTrak is a free service run for the community. The recorder makes one request per source per run, every 4 hours, at an off-minute, and stops on any unexpected response instead of retrying. That keeps DODGE well inside CelesTrak's [usage policy](https://celestrak.org/NORAD/documentation/gp-data-formats.php), and avoids getting shared runner addresses blocked.
+CelesTrak is a free service run for the community. The recorder makes one request per source per run, every 4 hours, at an off-minute, retries a timeout, a dropped connection or a 5xx at most 3 times (waiting 20, 60 and 120 seconds), and stops the run on any other unexpected response. That keeps DODGE well inside CelesTrak's [usage policy](https://celestrak.org/NORAD/documentation/gp-data-formats.php), and avoids getting shared runner addresses blocked.
 
 ## 6. Repository settings the maintainer keeps on
 
 * Actions: default token read-only; Actions cannot create or approve pull requests; actions must be pinned to a full SHA.
 * Secret scanning and push protection; Dependabot alerts and security updates; private vulnerability reporting.
-* Ruleset on `main`: require pull requests, required status checks (`ci`, `codeql`), block force pushes and deletion, linear history.
+* Ruleset on `main`: require pull requests, required status checks (`ci`, `codeql`), block force pushes and deletion, linear history. Bypass list: GitHub Actions only, used by `record.yml` to append the run log (a fast-forward push; `screen.yml` writes releases and the data branch, never `main`).
 * Passkey 2FA on GitHub and Cloudflare.
 
 * **Share Worker abuse limits (gate 16 Oct):** a /share/ date must be a real calendar day no later than tomorrow (UTC), so invented paths never reach GitHub; a whole-file video request (bytes=0-) is served from the cache. A Cloudflare rate-limiting rule on /share/* (60 requests per minute per IP) is part of the production deploy steps.

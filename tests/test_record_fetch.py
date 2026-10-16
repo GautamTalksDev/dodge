@@ -13,7 +13,7 @@ class _Resp:
     status = 200
     headers = {}
 
-    def read(self):
+    def read(self, n=-1):
         return b"[]"
 
     def __enter__(self):

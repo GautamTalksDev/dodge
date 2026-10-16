@@ -78,11 +78,38 @@ def latest(rows, t0=None):
     return best
 
 
+class Rows(list):
+    rejected = 0
+
+
+def valid_row(r):
+    """A row the screen can use: an EPOCH that parses, a positive mean motion, 0 <= e < 1, finite numbers."""
+    if not isinstance(r, dict) or not isinstance(r.get("EPOCH"), str) or not isinstance(r.get("src"), str):
+        return False
+    try:
+        parse_epoch(r["EPOCH"])
+        nums = [float(r[k]) for k in ("INCLINATION", "RA_OF_ASC_NODE", "ARG_OF_PERICENTER", "MEAN_ANOMALY", "MEAN_MOTION", "ECCENTRICITY")]
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+    if not all(math.isfinite(x) for x in nums):
+        return False
+    return nums[4] > 0 and 0 <= nums[5] < 1 and r.get("NORAD_CAT_ID") is not None
+
+
 def load_rows(paths):
-    rows = []
+    rows = Rows()
     for p in paths:
         with gzip.open(p, "rt", encoding="utf-8") as f:
-            rows.extend(json.loads(line) for line in f)
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    rows.rejected += 1
+                    continue
+                if valid_row(r):
+                    rows.append(r)
+                else:
+                    rows.rejected += 1
     return rows
 
 
@@ -90,6 +117,8 @@ def select(rows, t0):
     best = latest(rows, t0)
     star = [r for (kind, _), r in best.items() if kind == "star"]
     star_ids = {r["NORAD_CAT_ID"] for r in star}
+    if not star:
+        raise SystemExit("no usable Starlink element sets in the recordings (SupGP missing or all rows invalid); not screening")
     lo = min(perigee_apogee(r)[0] for r in star) - BAND_MARGIN_KM
     hi = max(perigee_apogee(r)[1] for r in star) + BAND_MARGIN_KM
     others, dropped = [], defaultdict(int)

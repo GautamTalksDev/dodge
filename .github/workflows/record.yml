@@ -35,7 +35,15 @@ jobs:
           D=$(date -u +%F)
           echo "D=$D" >> "$GITHUB_ENV"
           mkdir -p work
-          gh release download "day-$D" -D work 2>/dev/null || echo "first run of $D"
+          # Only a release that does not exist is a first run. Any other failure stops here, so a run never replaces
+          # the day's file with only its own rows.
+          if out=$(gh release view "day-$D" --json tagName 2>&1); then
+            gh release download "day-$D" -D work -p "gp-*" -p "satcat-*" -p "supgp-sources-*"
+          elif echo "$out" | grep -qi "release not found"; then
+            echo "first run of $D"
+          else
+            echo "::error::could not read day-$D: $out"; exit 1
+          fi
       - name: Record
         run: |
           set -o pipefail

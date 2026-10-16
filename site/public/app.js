@@ -332,7 +332,7 @@
     if (D.maneuvers) {
       const mv = Object.fromEntries(D.maneuvers.by_fleet.map((f) => [f.fleet, f]));
       (D.by_fleet || []).forEach((f) => { const m = mv[f.fleet]; f.maneuvering = m && m.payloads ? m.share : null; });
-      TABS.fleet.cols.push([`Seen maneuvering (${D.maneuvers.window_days} d)`, "maneuvering", "pc"]);
+      TABS.fleet.cols.push([`Seen maneuvering (${esc(Number(D.maneuvers.window_days) || 0)} d)`, "maneuvering", "pc"]);
     }
     header(D); story(D); figs(D); nextPass(D); closest(D); sharing(D); briefing(D); renderTab();
     document.body.removeAttribute("data-loading");

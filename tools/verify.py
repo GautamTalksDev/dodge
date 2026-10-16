@@ -50,12 +50,13 @@ def load_manifest(path):
     return m
 
 
-def main(folder):
+def main(folder, allow_missing=False):
     manifests = sorted(glob.glob(os.path.join(folder, "manifest-*.json")))
     if not manifests:
         print("no manifest-*.json files in", folder)
         return 1
     bad = 0
+    missing = 0
     by_day = {}
     for path in manifests:
         m = load_manifest(path)
@@ -69,6 +70,8 @@ def main(folder):
             # Names are plain file names (checked above), so this stays inside the folder.
             p = os.path.join(folder, name)
             if not os.path.exists(p):
+                print(f"MISSING {name} (manifest {m['day']})")
+                missing += 1
                 continue
             if os.path.getsize(p) != meta["bytes"] or sha256_file(p) != meta["sha256"]:
                 print(f"MISMATCH {name} (manifest {m['day']})")
@@ -76,20 +79,27 @@ def main(folder):
             else:
                 checked += 1
         link = "first link"
-        if m["previous"]:
-            prev_path = by_day.get(m["previous"]["day"])
+        if m.get("previous"):
+            prev_path = by_day.get(m.get("previous")["day"])
             if prev_path is None:
-                link = f"previous day {m['previous']['day']} not downloaded"
-            elif sha256_file(prev_path) != m["previous"]["sha256"]:
-                print(f"BROKEN CHAIN at {m['day']}: previous manifest {m['previous']['day']} changed")
+                link = f"previous day {(m.get('previous') or {})['day']} not downloaded"
+            elif sha256_file(prev_path) != m.get("previous")["sha256"]:
+                print(f"BROKEN CHAIN at {m['day']}: previous manifest {(m.get('previous') or {})['day']} changed")
                 bad += 1
                 link = "BROKEN"
             else:
-                link = f"chained to {m['previous']['day']}"
+                link = f"chained to {(m.get('previous') or {})['day']}"
         print(f"{m['day']}: {checked}/{len(m['files'])} files checked, {link}")
-    print("OK" if not bad else f"{bad} problem(s)")
-    return 0 if not bad else 2
+    if bad:
+        print(f"{bad} problem(s)")
+        return 2
+    if missing and not allow_missing:
+        print(f"{missing} listed file(s) are not in this folder, so they were not checked. Download them, or pass --allow-missing to check only what is here.")
+        return 3
+    print("OK" + (f" ({missing} listed file(s) not present, --allow-missing)" if missing else ""))
+    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "."))
+    argv = [a for a in sys.argv[1:] if a != "--allow-missing"]
+    sys.exit(main(argv[0] if argv else ".", allow_missing="--allow-missing" in sys.argv[1:]))
