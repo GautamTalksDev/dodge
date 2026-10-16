@@ -137,7 +137,7 @@ export async function handle(request, env, compiled, fetchImpl, cache = null, wa
   const url = new URL(request.url);
   const r = realDay(url.pathname) ? resolve(compiled, url.pathname) : null;
   if (!r) {
-    if (!url.pathname.endsWith("/") && resolve(compiled, url.pathname + "/")) {
+    if (!url.pathname.endsWith("/") && realDay(url.pathname + "/") && resolve(compiled, url.pathname + "/")) {
       return new Response(null, { status: 301, headers: { Location: url.pathname + "/", "Cache-Control": "public, max-age=3600" } });
     }
     return notFound(env);
@@ -145,7 +145,7 @@ export async function handle(request, env, compiled, fetchImpl, cache = null, wa
   const headers = new Headers();
   const range = request.headers.get("Range");
   // "bytes=0-" asks for the whole file, so it is served (and kept) as a whole request.
-  const ranged = !r.page && !!range && range !== "bytes=0-" && /^bytes=\d{0,12}-\d{0,12}$/.test(range);
+  const ranged = !r.page && !!range && range !== "bytes=0-" && /^bytes=(\d{1,12}-\d{0,12}|-\d{1,12})$/.test(range);
   if (ranged) headers.set("Range", range);
   const head = (res) => (request.method === "HEAD" ? new Response(null, { status: res.status, headers: res.headers }) : res);
   // Our own cache, keyed by this site's address (never GitHub's, and never a signed one): whole 200 answers for their

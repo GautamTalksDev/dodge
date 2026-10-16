@@ -287,7 +287,7 @@ test("security review: the 20 MB cap holds with no Content-Length: the body is c
 test("gate 16 Oct: made-up or far-future dates never reach GitHub", async () => {
   let called = 0;
   const fetchImpl = async () => { called++; return new Response("x"); };
-  for (const p of ["/share/9999-99-99/", "/share/2026-02-30/day.json", "/share/2026-13-01/", "/share/2025-12-31/", "/share/2999-01-01/caption.txt"]) {
+  for (const p of ["/share/2099-02-30", "/share/2026-02-30", "/share/9999-99-99/", "/share/2026-02-30/day.json", "/share/2026-13-01/", "/share/2025-12-31/", "/share/2999-01-01/caption.txt"]) {
     const res = await handle(new Request("https://dodge.gautamkhosla.com" + p), {}, compiled, fetchImpl);
     assert.equal(res.status, 404, p);
   }
