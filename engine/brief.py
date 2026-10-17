@@ -10,7 +10,8 @@ def _fmt(n):
 
 
 def _dist(km):
-    return f"{round(km * 1000)} m" if km < 1 else f"{km:.2f} km"
+    from sharedata import fmt_dist  # one rule for every surface
+    return fmt_dist(km)
 
 
 def build(s):

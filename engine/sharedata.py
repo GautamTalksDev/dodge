@@ -134,7 +134,7 @@ def big_number(km):
     """(number, unit label) for the big figure on a card."""
     m = math.floor(km * 1000 + 0.5)
     if km < 1:
-        return ("<1", "metre apart") if m < 1 else (str(m), "metres apart")
+        return ("<1", "metre apart") if m < 1 else (str(m), "metre apart" if m == 1 else "metres apart")
     return f"{km:.2f}", "km apart"
 
 

@@ -137,7 +137,7 @@ def frame_at(base, d, p, t, trail_pts):
     # readout
     fig, unit = sep_text(sep)
     col = sc.mix(sc.T1, sc.SIGNAL, ease((t - T_LOCK) / 0.4)) if locked else sc.T1
-    sc.bignum(c, M, 650, fig, "km apart" if unit == "km" else "metres apart", 270 if len(fig) <= 5 else 230, 30, color=col)
+    sc.bignum(c, M, 650, fig, "km apart" if unit == "km" else ("metre apart" if fig in ("<1", "1") else "metres apart"), 270 if len(fig) <= 5 else 230, 30, color=col)
     c.text(W - M, 440, "Time before closest approach" if not locked else "Predicted closest approach",
            sc.font("mono", 17, 500), sc.T4, anchor="r", track=1.6, upper=True)
     c.text(W - M, 492, tau_text(tau) if not locked else f"{sd.fmt_hhmm(p.tca)} UTC", sc.font("mono", 40, 500), sc.T1, anchor="r")
