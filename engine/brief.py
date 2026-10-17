@@ -32,7 +32,7 @@ def build(s):
     dead = s.get("dead_hardware", [])
     if dead:
         total = sum(r["total"] for r in dead)
-        lines.append(f"{_fmt(total)} passes involve rocket bodies or debris; {dead[0]['name']} owns the hardware in the most of them.")
+        lines.append(f"{_fmt(total)} passes involve rocket bodies or debris; {dead[0]['name']} owns the hardware in most of those passes.")
     tbd = next((r for r in s.get("by_owner", []) if r["key"] == "TBD"), None)
     if tbd:
         lines.append(f"Objects with no registered owner: {tbd['per_object']:.2f} passes each, across {_fmt(tbd['objects_screened'])} objects.")
