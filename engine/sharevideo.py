@@ -68,7 +68,7 @@ def sep_text(km):
         return f"{km:,.0f}", "km"
     if km >= 10:
         return f"{km:.1f}", "km"
-    if km >= 1:
+    if km >= 1 or math.floor(km * 1000 + 0.5) >= 1000:
         return f"{km:.2f}", "km"
     m = math.floor(km * 1000 + 0.5)
     return ("<1", "m") if m < 1 else (f"{m}", "m")

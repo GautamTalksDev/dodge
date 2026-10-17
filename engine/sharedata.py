@@ -123,17 +123,18 @@ def fmt_int(n):
 
 
 def fmt_dist(km):
-    """Same rule as the website and the brief: metres under 1 km, else km with two decimals."""
-    if km >= 1:
-        return f"{km:.2f} km"
+    """Same rule as the website and the brief: "<1 m" under half a metre, whole metres below 999.5 m, else km with
+    two decimals (so 0.9995 km reads "1.00 km", never "1000 m")."""
     m = math.floor(km * 1000 + 0.5)
+    if km >= 1 or m >= 1000:
+        return f"{km:.2f} km"
     return "<1 m" if m < 1 else f"{m} m"
 
 
 def big_number(km):
     """(number, unit label) for the big figure on a card."""
     m = math.floor(km * 1000 + 0.5)
-    if km < 1:
+    if km < 1 and m < 1000:
         return ("<1", "metre apart") if m < 1 else (str(m), "metre apart" if m == 1 else "metres apart")
     return f"{km:.2f}", "km apart"
 

@@ -10,7 +10,7 @@
   const fmt = (n) => (n == null ? "-" : Number(n).toLocaleString("en-US"));
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   // same rule as engine/sharedata.fmt_dist: "<1 m" under half a metre, metres under 1 km, else km with two decimals
-  const metres = (km) => (km < 1 && Math.floor(km * 1000 + 0.5) < 1 ? "<1 m" : km < 1 ? `${Math.floor(km * 1000 + 0.5)} m` : `${km.toFixed(2)} km`);
+  const metres = (km) => { const m = Math.floor(km * 1000 + 0.5); return km >= 1 || m >= 1000 ? `${km.toFixed(2)} km` : m < 1 ? "<1 m" : `${m} m`; };
   // The table lists this many passes, and the daily run publishes a page with a preview image for each
   // (PASS_PAGES in engine/sharedata.py; tests/test_share.py keeps the two equal).
   const SHARE_PAGES = 30;
@@ -91,7 +91,7 @@
 
   function setFocusText(e) {
     const mm = Math.floor(e.miss_km * 1000 + 0.5);
-    const m = e.miss_km >= 1 ? [e.miss_km.toFixed(2), "km apart"] : mm < 1 ? ["<1", "metre apart"] : [String(mm), mm === 1 ? "metre apart" : "metres apart"];
+    const m = e.miss_km >= 1 || mm >= 1000 ? [e.miss_km.toFixed(2), "km apart"] : mm < 1 ? ["<1", "metre apart"] : [String(mm), mm === 1 ? "metre apart" : "metres apart"];
     $("st-min").textContent = m[0]; $("st-min-u").textContent = m[1];
     setHTML($("st-min-who"), `<b>${esc(e.starlink.name)}</b> and <b>${esc(e.other.name)}</b> (${esc(e.other.owner_name || e.other.owner || "")}, ${esc((e.other.type || "").toLowerCase())}) at ${esc(e.tca.slice(11, 19))} UTC on ${esc(e.tca.slice(0, 10))}, closing at ${e.vrel_kms.toFixed(1)}&nbsp;km/s.`);
     $("st3").textContent = e === (D.closest || [])[0] ? "The closest predicted pass of the day." : "A predicted close pass.";

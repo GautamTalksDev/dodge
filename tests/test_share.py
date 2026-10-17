@@ -691,7 +691,8 @@ class QuietDays(unittest.TestCase):
 
     def test_formatting_matches_the_site(self):
         self.assertEqual(sd.fmt_dist(0.053), "53 m")
-        self.assertEqual(sd.fmt_dist(0.9996), "1000 m")
+        self.assertEqual(sd.fmt_dist(0.9996), "1.00 km")  # never "1000 m"
+        self.assertEqual(sd.fmt_dist(0.0004), "<1 m")
         self.assertEqual(sd.fmt_dist(1.234), "1.23 km")
         self.assertEqual(sd.big_number(0.053), ("53", "metres apart"))
         self.assertEqual(sd.big_number(0.0004), ("<1", "metre apart"))

@@ -89,6 +89,11 @@ jobs:
         run: |
           # the day the recording was made, not the clock now (a run can cross midnight)
           [[ "$D" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad day"; exit 1; }
+          # a sealed day is final: a late run never changes its files (the seal would no longer match)
+          if gh release view "day-$D" --json assets -q ".assets[].name" 2>/dev/null | grep -q "^manifest-"; then
+            echo "::error::day-$D is already sealed; this run's recordings are kept only in the run log"
+            exit 0
+          fi
           gh release view "day-$D" >/dev/null 2>&1 || \
             gh release create "day-$D" --title "Orbit data $D" --latest=false \
               --notes "Orbit recordings first seen on $D (UTC) from CelesTrak, and that day's screen. Sealed the next morning with a SHA-256 manifest chained to the previous day and a Sigstore attestation. Verify: see docs/VERIFYING.md."
