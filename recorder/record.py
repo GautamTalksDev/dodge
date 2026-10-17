@@ -142,7 +142,8 @@ def main(workdir):
         run["sources"][key] = info
         time.sleep(2)  # be gentle between requests
 
-    with gzip.open(day_path, "wt", encoding="utf-8", compresslevel=9) as f:
+    # mtime=0: the same rows always give the same bytes, so an unchanged file is never uploaded again
+    with gzip.GzipFile(day_path, "wb", compresslevel=9, mtime=0) as gz, io.TextIOWrapper(gz, encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, separators=(",", ":")) + "\n")
     run["day_rows"] = len(rows)
@@ -183,6 +184,6 @@ if __name__ == "__main__":
     out = main(sys.argv[1] if len(sys.argv) > 1 else "work")
     ok = any(s["status"] in (200, 403) for s in out["sources"].values())
     if not ok:
-        # every run is logged, a miss included: the workflow still appends run.json and publishes nothing new
+        # every run is logged, a miss included: the workflow still appends run.json, and uploads no file whose bytes did not change
         print("::warning::no source answered this run; logged as a miss", file=sys.stderr)
     sys.exit(0)

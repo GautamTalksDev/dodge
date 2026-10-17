@@ -45,6 +45,8 @@ jobs:
             # the screen may have created the release before any recording: download only when recordings exist
             if echo "$out" | grep -qE '^(gp|satcat|supgp-sources)-'; then
               gh release download "day-$D" -D work -p "gp-*" -p "satcat-*" -p "supgp-sources-*"
+              # what the release already holds, so publish uploads only files this run changed
+              (cd work && sha256sum gp-* satcat-* supgp-sources-* 2>/dev/null > downloaded.sha256 || true)
             else
               echo "day-$D has no recordings yet"
             fi
@@ -111,7 +113,12 @@ jobs:
             gh release create "day-$D" --title "Orbit data $D" --latest=false \
               --notes "Orbit recordings first seen on $D (UTC) from CelesTrak, and that day's screen. Sealed the next morning with a SHA-256 manifest chained to the previous day and a Sigstore attestation. Verify: see docs/VERIFYING.md."
           shopt -s nullglob
-          files=(work/gp-*.ndjson.gz work/satcat-*.csv.gz work/supgp-sources-*.json)
+          files=()
+          for f in work/gp-*.ndjson.gz work/satcat-*.csv.gz work/supgp-sources-*.json; do
+            h=$(sha256sum "$f" | cut -d' ' -f1)
+            if [ -f work/downloaded.sha256 ] && grep -q "^$h  $(basename "$f")$" work/downloaded.sha256; then continue; fi
+            files+=("$f")
+          done
           if [ ${#files[@]} -eq 0 ]; then
             echo "::warning::Nothing new to upload this run (CelesTrak unreachable or unchanged)."
           else
