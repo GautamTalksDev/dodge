@@ -41,7 +41,7 @@ Why a straight line is good enough: two objects 100 km apart in low orbit feel a
 
 ## 6. Refinement
 
-Every pass estimated under 10 km is propagated again with SGP4 at 50 ms steps, within plus or minus 6 seconds of the estimate. The minimum distance found there is reported if it is under 5 km. One pair can meet more than once a day, so each pair keeps at most one pass per 10 minute window.
+Every pass estimated under 10 km is propagated again with SGP4 at 50 ms steps, within plus or minus 6 seconds of the estimate. The minimum distance found there is reported if it is under 5 km. One pair can meet more than once a day, so passes of one pair are grouped in fixed 10 minute windows from the screen start, and a pass found from two neighbouring steps is reported once.
 
 ## 7. Attribution
 

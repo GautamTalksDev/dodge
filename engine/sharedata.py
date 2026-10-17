@@ -426,7 +426,8 @@ def caption(d):
         parts = [lead_sentence(d), counts_sentence(d), f"{HONEST} {ACCURACY_LONG}"]
     parts += [f"Every number can be checked: {link}", CREDIT]
     text = "\n\n".join(parts) + "\n"
-    assert no_dashes(text)
+    if not no_dashes(text):
+        raise ShareError("text has a dash")
     return text
 
 
@@ -439,7 +440,7 @@ def caption_short(d):
                 f"{p.starlink_name} and {p.other_name}, {fmt_dist(p.miss_km)} apart.")
     else:
         head = f"No predicted passes within 5 km of a Starlink satellite in the screen of {fmt_date(d.day)}."
-    tail = f"{HONEST} {ACCURACY} Data: CelesTrak, CC BY 4.0."
+    tail = f"{HONEST} {ACCURACY} Data: CelesTrak. DODGE: CC BY 4.0."
     for name_limit in (32, 24, 16, 10):
         h = head
         if d.top and name_limit < 32:
@@ -447,7 +448,8 @@ def caption_short(d):
             h = head.replace(p.starlink_name, clean(p.starlink_name, name_limit)).replace(p.other_name, clean(p.other_name, name_limit))
         text = f"{h} {tail} {link}"
         if len(text) - len(link) + 23 <= 280:
-            assert no_dashes(text)
+            if not no_dashes(text):
+                raise ShareError("text has a dash")
             return text
     raise ShareError("short caption does not fit")
 
@@ -483,7 +485,7 @@ class WeekDay:
     under_500m: int
     sha256: str
     top: "Pass | None"
-    closest: tuple        # up to 5 Pass objects, closest first
+    closest: tuple        # up to 10 Pass objects, closest first
 
 
 @dataclass(frozen=True)
@@ -537,12 +539,13 @@ def week_caption(w, run_day):
     lines.append(f"Every number can be checked: {week_link(run_day, w.week)}")
     lines.append(CREDIT)
     text = "\n\n".join(lines) + "\n"
-    assert no_dashes(text)
+    if not no_dashes(text):
+        raise ShareError("text has a dash")
     return text
 
 
 def week_alt_text(w):
     t = w.totals
     return (f"Weekly recap from DODGE for {fmt_range(w.start, w.end)}: {fmt_int(t['under_5km'])} predicted passes within 5 km "
-            f"of a Starlink satellite, {fmt_int(t['under_1km'])} within 1 km, summed over {t['days']} daily screens, "
+            f"of a Starlink satellite, {fmt_int(t['under_1km'])} within 1 km, summed over {t['days']} daily screen{'' if t['days'] == 1 else 's'}, "
             f"with a bar chart of passes within 1 km by day. {HONEST} {ACCURACY}")
