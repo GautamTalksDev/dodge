@@ -2,7 +2,8 @@
 """DODGE screening: close approaches between Starlink and everything else.
 
 Inputs are the recorder's day files: Starlink from SupGP (SpaceX's own
-ephemerides, refit by CelesTrak) and every other object from public GP data.
+ephemerides, refit by CelesTrak); every other object from public GP data, or from
+its operator's SupGP file when CelesTrak carries one (those beat the radar-based sets).
 
 Method (screening grade, not collision probability):
 1. Latest element set per object; drop stale sets (older than MAX_AGE_DAYS)
@@ -231,7 +232,7 @@ def screen(star, others, t0, hours):
             dv = va[I, k] - vb[J, k]
             vv = np.einsum("ij,ij->i", dv, dv)
             tau = -np.einsum("ij,ij->i", dr, dv) / np.maximum(vv, 1e-12)
-            m = (tau > -STEP_S / 2) & (tau <= STEP_S / 2 + 1e-9)  # minimum falls inside this step (half-open: one step per minimum)
+            m = np.abs(tau) <= STEP_S / 2 + 1.0  # minimum near this step (1 s margin for curvature); duplicates merged below
             if not m.any():
                 continue
             dmin = np.linalg.norm(dr[m] + dv[m] * tau[m, None], axis=1)
@@ -243,10 +244,15 @@ def screen(star, others, t0, hours):
                 if key not in best or dm < best[key][0]:
                     best[key] = (float(dm), when)
     events = []
-    for (i, j, _), (est, when) in best.items():
+    kept = {}  # (i, j) -> refined closest approaches already reported, so one pass is never counted twice
+    for (i, j, _), (est, when) in sorted(best.items(), key=lambda kv: kv[1][0]):
         t, km, vrel = refine(sa[i], sb[j], when)
-        if km <= REPORT_KM:
-            events.append({"starlink": star[i], "other": others[j], "tca": t, "miss_km": km, "vrel_kms": vrel, "est_km": est})
+        if km > REPORT_KM:
+            continue
+        if any(abs((t - u).total_seconds()) < STEP_S for u in kept.get((i, j), [])):
+            continue
+        kept.setdefault((i, j), []).append(t)
+        events.append({"starlink": star[i], "other": others[j], "tca": t, "miss_km": km, "vrel_kms": vrel, "est_km": est})
     events.sort(key=lambda e: e["miss_km"])
     return events, {"starlink": len(star), "others": len(others), "unparsed": bad_a + bad_b, "steps": n_steps}, \
         [o["NORAD_CAT_ID"] for o in others]

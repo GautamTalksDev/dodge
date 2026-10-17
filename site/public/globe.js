@@ -166,7 +166,7 @@
 
   function degrade() {
     slowFrames = 0;
-    if (DPR > 1.5) { DPR = 1.5; layout(); } else if (satStride < 3) satStride++;
+    if (satStride < 3) satStride++;  // DPR is already capped at 1.5 where it is set
   }
 
   function drawEvents(sim) {

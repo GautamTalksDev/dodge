@@ -71,5 +71,5 @@ flowchart LR
 | A06 Insecure Design | Overall | This threat model, job separation, fail closed |
 | A07 Authentication Failures | Maintainer accounts | Passkey 2FA; no user accounts exist |
 | A08 Software or Data Integrity Failures | Releases, `data` branch | Chained manifests, attestations, verification guide |
-| A09 Security Logging and Alerting Failures | Workflows | Run log, workflow failure notifications, harden-runner egress log |
+| A09 Security Logging and Alerting Failures | Workflows | Run log, workflow failure notifications, harden-runner egress log (data and publishing workflows) |
 | A10 Mishandling of Exceptional Conditions | CelesTrak errors, partial data | Stop on unexpected status, tests gate publishing, stale-data banner on the site |

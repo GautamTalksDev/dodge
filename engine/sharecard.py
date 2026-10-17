@@ -594,7 +594,9 @@ def week_card(w, kind):
             c.text(M + 170, y, nm, f, T1)
             c.text(W - M, y, sd.fmt_date(p.tca.date()), font("mono", 17, 500), T4, anchor="r", track=1.0, upper=True)
     if w.missing:
-        msg = f"{n} of 7 days included. Not included: {', '.join(sd.fmt_date(d) for d in w.missing)} (no sealed screen)."
+        miss = len(w.missing)
+        msg = (f"{n} of 7 days included. Not included: {', '.join(sd.fmt_date(d) for d in w.missing)} (no sealed screen)."
+               if miss <= 2 else f"{n} of 7 days included. {miss} days not included (no sealed screen).")
         c.text(M, 526 if link else 1208, msg, font("mono", 13 if link else 17, 500), T4)
     if link:
         honesty(c, M, 558, W - 2 * M, 15, T3)

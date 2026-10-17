@@ -12,7 +12,7 @@ What DODGE does to stay trustworthy, and the standard each control comes from. T
 | CICD-SEC-4 Poisoned pipeline execution | No `pull_request_target` or `workflow_run`. Untrusted values reach shell only through `env:`, never `${{ }}` inside `run:`. Fork pull requests run only `pull_request` workflows (ci, codeql, cflite, dependency-review, zizmor), with read-only tokens |
 | CICD-SEC-5 Insufficient pipeline access control | Top-level `permissions: {}`. Jobs that run third-party code (numpy, sgp4, Pillow, ffmpeg) hold `contents: read` only. Writing happens in separate `publish` jobs that run no third-party code |
 | CICD-SEC-6 Insufficient credential hygiene | No long-lived secrets in workflows. `persist-credentials: false` on every checkout. Secret scanning with push protection |
-| CICD-SEC-7 Insecure system configuration | GitHub-hosted runners only. `step-security/harden-runner` audits every outbound connection |
+| CICD-SEC-7 Insecure system configuration | GitHub-hosted runners only. `step-security/harden-runner` audits outbound connections in the jobs that build, record, screen and publish (not in the cflite, dependency-review and zizmor checks) |
 | CICD-SEC-8 Ungoverned use of third-party services | Only GitHub, CelesTrak, PyPI, Sigstore and Cloudflare. Each is listed in [ARCHITECTURE.md](ARCHITECTURE.md) |
 | CICD-SEC-9 Improper artifact integrity validation | Chained SHA-256 manifests and Sigstore attestations on every daily output |
 | CICD-SEC-10 Insufficient logging and visibility | `data/runs.ndjson` logs every recorder run. Workflow failures notify the maintainer. CodeQL, zizmor and Scorecard results appear in the Security tab |
@@ -52,7 +52,7 @@ Changing any past file changes its manifest hash, which breaks every later link 
 
 **Share assets** (cards, clip, caption, pass pages, recap) follow the same path. `engine/share.py` makes them in the `build` job from the day's summary. They are listed in that day's attested `SHA256SUMS`, and the `publish` job uploads a share file only if `sha256sum --check --strict` passes against that list and no unlisted `share-*` file is present. The next morning's manifest seals them with the rest of the release (`share-YYYY-MM-DD-*`). A summary that fails validation (inconsistent totals, an unsorted list, a bad time or id) produces no assets at all. The weekly recap uses only days whose summary matches its sealed manifest, and every asset records the hash of the summary it came from. The rolling feed and index reach the `data` branch only after the day's assets are in the release, so no link on them is dead.
 
-Text from the catalogue is never trusted: names are reduced to a short ASCII subset (control and bidirectional characters, angle brackets and quotes become `?`, hyphen runs collapse) before they reach an image, caption, page or JSON, and pages escape again when they are written.
+Text from the catalogue is never trusted: names are reduced to a short ASCII subset (control and bidirectional characters, angle brackets and double quotes become `?`; apostrophes and `&` are kept and escaped by every page, hyphen runs collapse) before they reach an image, caption, page or JSON, and pages escape again when they are written.
 
 ## 4. Website (OWASP ASVS 5.0, Level 1, with Level 2 for V3)
 
@@ -74,5 +74,7 @@ CelesTrak is a free service run for the community. The recorder makes one reques
 * Secret scanning and push protection; Dependabot alerts and security updates; private vulnerability reporting.
 * Ruleset on `main`: require pull requests, required status checks (`ci`, `codeql`), block force pushes and deletion, linear history. Bypass list: GitHub Actions only, used by `record.yml` to append the run log (a fast-forward push; `screen.yml` writes releases and the data branch, never `main`).
 * Passkey 2FA on GitHub and Cloudflare.
+
+## 7. Share Worker abuse limits
 
 * **Share Worker abuse limits (gate 16 Oct):** a /share/ date must be a real calendar day no later than tomorrow (UTC), so invented paths never reach GitHub; a whole-file video request (bytes=0-) is served from the cache. A Cloudflare rate-limiting rule on /share/* (60 requests per minute per IP) is part of the production deploy steps.

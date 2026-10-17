@@ -7,7 +7,8 @@
 
 For every manifest-*.json in the folder, oldest first:
   1. every file it lists that is present must match its SHA-256 and size;
-  2. its "previous" link must equal the SHA-256 of the previous day's manifest,
+  2. only the genesis day (2026-10-07) may have no previous link, and a previous link must name the day before;
+  3. its "previous" link must equal the SHA-256 of the previous day's manifest,
      when that manifest is present.
 
 It does not need the network. To also check that GitHub Actions in this

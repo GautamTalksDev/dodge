@@ -44,7 +44,7 @@
     <li><b>Nothing missed.</b> On a random sample of 1,500 Starlinks against 1,500 other objects over 3 hours of real data, a brute-force check found 80 passes under 5 km. That check tested every pair every second and refined the minimum. The fast screen found all 80. The check is <code>tests/check_recall.py</code>.</li>
     <li><b>Spatial hash is exact.</b> Unit tests compare the hash with a brute-force distance check on random point clouds, including points on cell edges, and get identical pairs.</li>
     <li><b>Physics sanity check.</b> About 4,500 objects share the 160 to 600 km band with 11,000 Starlinks, and closing speeds run near 10 km/s. A kinetic-gas estimate predicts about 600 passes under 5 km per hour. The screen finds about 520 per hour.</li>
-    <li><b>Order of magnitude against SpaceX.</b> DODGE finds about 450 passes under 1 km per day, roughly 160,000 a year. SpaceX reported more than 355,000 avoidance maneuvers in twelve months. It maneuvers at a collision probability of 3 in 10 million, a far more cautious threshold than a fixed 1 km.</li>
+    <li><b>Order of magnitude against SpaceX.</b> DODGE finds about 430 passes under 1 km per day, about 157,000 a year. SpaceX reported more than 355,000 avoidance maneuvers in twelve months. It maneuvers at a collision probability of 3 in 10 million, a far more cautious threshold than a fixed 1 km.</li>
   </ul>
 
   <h2>4. What the numbers do not mean</h2>

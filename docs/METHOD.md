@@ -35,7 +35,7 @@ For each candidate pair, with relative position **r** and relative velocity **v*
 tau = -(r . v) / (v . v)
 ```
 
-If `|tau|` falls inside the half-step around the sample, the estimated miss is `|r + v tau|`.
+If `|tau|` falls within the half-step around the sample (with a 1 s margin; a pass found from two steps is reported once), the estimated miss is `|r + v tau|`.
 
 Why a straight line is good enough: two objects 100 km apart in low orbit feel almost the same gravity. Their relative acceleration is about `g * d / r`, roughly 8.4 m/s² × 100 / 6,900, about 0.12 m/s². Over 5 seconds that bends the relative path by about 1.5 m; with the separation along the radius it can be twice that, still a few metres.
 
@@ -56,7 +56,7 @@ Raw totals mostly follow how much hardware sits at Starlink's altitudes. Every o
 
 ## 8. Maneuver detection
 
-Between two consecutive element sets of the same object, less than 3 days apart, the semi-major axis should change only as drag predicts from the mean motion derivative. A difference of more than 250 m from that prediction counts as a maneuver, well above the tens of metres of element set noise. Over the last 7 days of recordings, each fleet gets the share of its payloads in Starlink's band that were seen maneuvering. Payloads that never maneuver either cannot (no propulsion) or did not. Either way, Starlink has to be the one that moves. This needs at least two days of history.
+Between two consecutive element sets of the same object, less than 3 days apart, the semi-major axis should change only as drag predicts from the mean motion derivative. A difference of more than 250 m from that prediction counts as a maneuver, well above the tens of metres of element set noise. Over the last 7 days of recordings, each fleet gets the share of its payloads in Starlink's band that were seen maneuvering, counted over the payloads with at least one usable pair of public element sets under 3 days apart (an object with no such pair says nothing either way and is left out). Payloads that never maneuver either cannot (no propulsion) or did not. Either way, Starlink has to be the one that moves. This needs at least two days of history.
 
 ## 9. The daily brief
 

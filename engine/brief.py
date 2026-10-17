@@ -41,7 +41,7 @@ def build(s):
         if fl:
             still = min(fl, key=lambda f: f["share"])
             lines.append(f"Over {m['window_days']} days, {round(100 * still['share'])}% of {still['fleet']} satellites "
-                         f"in Starlink's band were seen maneuvering.")
+                         f"in Starlink's band with enough tracking history were seen maneuvering.")
     lines.append(f"Screened {_fmt(st['starlink'])} Starlinks against {_fmt(st['others'])} objects from public data. "
                  "Screening grade, not collision probabilities.")
     return {"headline": head, "lines": lines}
