@@ -10,6 +10,13 @@ import sharedata as sd
 esc = sd.esc
 
 
+def page_path(u):
+    """Site-relative path of one of this site's page URLs."""
+    if not str(u).startswith(sd.SITE + "/"):
+        raise sd.ShareError("page is not on this site")
+    return str(u)[len(sd.SITE):]
+
+
 def rel(a):
     """Site-relative path of an asset (pages link to their own site by path, so a preview server works too)."""
     u = a["url"]
@@ -200,7 +207,7 @@ def week_page(w, item):
     prow = []
     for (p, day), c in zip(w.closest, item["closest"]):
         name = f"{esc(p.starlink_name)} and {esc(p.other_name)}"
-        link = f'<a href="{esc(c["page"][len(sd.SITE):])}">{name}</a>' if c.get("page") else name
+        link = f'<a href="{esc(page_path(c["page"]))}">{name}</a>' if c.get("page") else name
         prow.append(f'<tr><td class="r num">{esc(sd.fmt_dist(p.miss_km))}</td><td>{link}</td><td class="num">{esc(sd.fmt_date(p.tca.date()))}</td></tr>')
     if prow:
         parts.append(f'<h2>The five closest predicted passes</h2><div class="table-wrap"><table class="data"><thead><tr><th class="r">Predicted miss</th>'
@@ -229,7 +236,7 @@ def index_page(items):
             head = sd.fmt_range(it["week_start"], it["week_end"])
             kicker = "Weekly recap"
             line = it["text"]["lead"]
-        cards.append(f'<a class="tile" href="{esc(it["page"][len(sd.SITE):])}"><img src="{esc(rel(a["link"]))}" width="1200" height="630" '
+        cards.append(f'<a class="tile" href="{esc(page_path(it["page"]))}"><img src="{esc(rel(a["link"]))}" width="1200" height="630" '
                      f'alt="{esc(it["text"]["alt"]["link"])}" loading="lazy"><span class="micro">{esc(kicker)}</span>'
                      f'<strong>{esc(head)}</strong><span class="tl">{esc(line)}</span></a>')
     body = f"""{eyebrow("Ready to post")}

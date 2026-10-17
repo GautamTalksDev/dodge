@@ -23,7 +23,7 @@ python tools/verify.py check
 OK
 ```
 
-`verify.py` uses no network and no dependencies. Only the genesis day (2026-10-07) has no previous link; the publishing workflow refuses to seal any other day without one. A file the manifest lists but that is not in the folder is reported as MISSING and the check fails (exit 3) unless you pass `--allow-missing`. For each day it confirms that every file matches its manifest, and that the manifest names the exact SHA-256 of the previous day's manifest. If anyone changed an earlier file, the chain breaks from that day on.
+`verify.py` uses no network and no dependencies. Only the genesis day (2026-10-07) has no previous link; the publishing workflow refuses to seal any other day without one. Only the files a manifest lists are covered; a file in the folder that no manifest lists is not part of the seal. A file the manifest lists but that is not in the folder is reported as MISSING and the check fails (exit 3) unless you pass `--allow-missing`. For each day it confirms that every file matches its manifest, and that the manifest names the exact SHA-256 of the previous day's manifest. If anyone changed an earlier file, the chain breaks from that day on.
 
 ## 3. Check who produced it
 

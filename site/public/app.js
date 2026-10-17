@@ -40,10 +40,11 @@
   }
 
   function toFocus(e) {
+    if (!e || !Array.isArray(e.at) || e.at.length < 3) return null; // no position (propagation error): nothing to focus
     return {
       t: Date.parse(e.tca) / 1000, a: e.starlink.el, b: e.other.el,
       lat: e.at[0], lon: e.at[1], alt: e.at[2],
-      missLabel: metres(e.miss_km),
+      missLabel: esc(metres(e.miss_km)),
       label: `${esc(e.starlink.name)} × ${esc(e.other.name)}`,
     };
   }
@@ -85,7 +86,7 @@
     if (tbd) {
       const us = (own.find((r) => r.key === "US") || {}).per_object, cn = (own.find((r) => r.key === "PRC") || {}).per_object;
       $("st-tbd").textContent = Number(tbd.per_object).toFixed(2);
-      $("st-tbd-p").textContent = `Across ${fmt(tbd.objects_screened)} objects with no owner on record, against ${us} for US and ${cn} for Chinese hardware. Many are recent rideshare deployments still waiting to be identified.`;
+      $("st-tbd-p").textContent = `Across ${fmt(tbd.objects_screened)} objects with no owner on record, against ${us == null ? "-" : Number(us).toFixed(2)} for US and ${cn == null ? "-" : Number(cn).toFixed(2)} for Chinese hardware. Many are recent rideshare deployments still waiting to be identified.`;
     }
   }
 
@@ -321,7 +322,7 @@
   }
 
   async function main() {
-    reveals(); rail(); pointerLight(); citeCopy();
+    reveals(); rail(); citeCopy();
     pauseButton();
     try {
       D = await getJSON("latest.json");
