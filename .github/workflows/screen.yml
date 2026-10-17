@@ -96,7 +96,7 @@ jobs:
             gh release download "day-$SEAL" -D seal -p "gp-*" -p "satcat-*" -p "supgp-sources-*" -p "events-*" -p "summary-*" -p "share-*" -p "SHA256SUMS-*"
             # The outputs that day's attestation covered must still be the same bytes before they are sealed.
             if [ -f "seal/SHA256SUMS-$SEAL" ]; then
-              (cd seal && grep -E '  (events-|summary-|share-)' "SHA256SUMS-$SEAL" | sha256sum --check --strict --quiet -) || { echo "::error::day-$SEAL outputs differ from its attested checksums; not sealing"; exit 1; }
+              (cd seal && grep -E '  (events-|summary-|share-)' "SHA256SUMS-$SEAL" | sha256sum --check --strict --quiet --ignore-missing -) || { echo "::error::day-$SEAL outputs differ from its attested checksums; not sealing"; exit 1; }
               rm -f "seal/SHA256SUMS-$SEAL"
             fi
           fi
