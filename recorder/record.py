@@ -127,6 +127,9 @@ def main(workdir):
             data = [o for o in data if isinstance(o, dict)]
             new = 0
             for o in data:
+                # an id or epoch that is not a plain value cannot be keyed; skip it rather than crash the run
+                if not isinstance(o.get("NORAD_CAT_ID"), (int, str)) or not isinstance(o.get("EPOCH"), str):
+                    continue
                 rec = {k: o.get(k) for k in KEEP}
                 rec["src"] = key
                 k = (key, rec["NORAD_CAT_ID"], rec["EPOCH"])
@@ -179,4 +182,7 @@ def main(workdir):
 if __name__ == "__main__":
     out = main(sys.argv[1] if len(sys.argv) > 1 else "work")
     ok = any(s["status"] in (200, 403) for s in out["sources"].values())
-    sys.exit(0 if ok else 1)
+    if not ok:
+        # every run is logged, a miss included: the workflow still appends run.json and publishes nothing new
+        print("::warning::no source answered this run; logged as a miss", file=sys.stderr)
+    sys.exit(0)

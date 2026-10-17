@@ -102,11 +102,11 @@ gh release download day-2026-10-07 -D work -p "gp-*" -p "satcat-*" -p "supgp-sou
 .venv/bin/python engine/daily.py work out
 ```
 
-Two dependencies, both pinned with hashes: [`sgp4`](https://pypi.org/project/sgp4/) (David Vallado's reference SGP4, wrapped by Brandon Rhodes) and `numpy`. The website is plain HTML, CSS and JavaScript with no build step.
+Three dependencies, all pinned with hashes: [`sgp4`](https://pypi.org/project/sgp4/) (David Vallado's reference SGP4, wrapped by Brandon Rhodes), `numpy`, and `pillow` for the share images. The website is plain HTML, CSS and JavaScript with no build step.
 
 ## Security
 
-The site runs under a strict Content Security Policy with Trusted Types, and has no cookies, accounts or server. Workflows run with least privilege, every action is pinned to a commit SHA, and the jobs that touch third-party code cannot write. Published data is hash-chained and signed. Report vulnerabilities privately: [SECURITY.md](SECURITY.md). Threat model: [THREAT_MODEL.md](docs/THREAT_MODEL.md).
+The site runs under a strict Content Security Policy with Trusted Types, and has no cookies or accounts; the only server code is one small Worker for /share/ that keeps no log. Workflows run with least privilege, every action is pinned to a commit SHA, and the jobs that touch third-party code cannot write. Published data is hash-chained and signed. Report vulnerabilities privately: [SECURITY.md](SECURITY.md). Threat model: [THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 ## Documentation
 
@@ -125,7 +125,7 @@ The site runs under a strict Content Security Policy with Trusted Types, and has
 
 * **Code:** [MIT](LICENSE).
 * **DODGE's derived data** (passes, summaries, replay): [CC BY 4.0](LICENSE-DATA). Credit "DODGE (dodge.gautamkhosla.com)".
-* **Orbit data:** [CelesTrak](https://celestrak.org), run by Dr T.S. Kelso. Starlink and other operator positions come from the operators' own published ephemerides through CelesTrak SupGP. DODGE does not use Space-Track data.
+* **Orbit data:** [CelesTrak](https://celestrak.org), run by Dr T.S. Kelso. Starlink and other operator positions come from the operators' own published ephemerides through CelesTrak SupGP. DODGE does not pull from Space-Track directly (CelesTrak's public GP sets come from the US Space Force's catalogue).
 * **Cite:** see [CITATION.cff](CITATION.cff), or use "Cite this repository" on GitHub.
 
 DODGE is independent. It is not affiliated with SpaceX, Starlink or any operator named in it.

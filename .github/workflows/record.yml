@@ -89,9 +89,22 @@ jobs:
         run: |
           # the day the recording was made, not the clock now (a run can cross midnight)
           [[ "$D" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad day"; exit 1; }
+          # sealed / open / none from the release's full asset list (paginated, so a large release cannot hide its
+          # manifest); any API error other than "not found" stops the step instead of reading as "not sealed".
+          seal_state() {
+            local id names
+            if ! id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$1" --jq .id 2>&1); then
+              if echo "$id" | grep -qi "not found"; then echo none; return 0; fi
+              echo "::error::could not read $1: $id" >&2; return 1
+            fi
+            names=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq '.[].name') || { echo "::error::could not list $1" >&2; return 1; }
+            if echo "$names" | grep -q '^manifest-'; then echo sealed; else echo open; fi
+          }
           # a sealed day is final: a late run never changes its files (the seal would no longer match)
-          if gh release view "day-$D" --json assets -q ".assets[].name" 2>/dev/null | grep -q "^manifest-"; then
-            echo "::error::day-$D is already sealed; this run's recordings are kept only in the run log"
+          ST=$(seal_state "day-$D")
+          if [ "$ST" = sealed ]; then
+            echo "::error::day-$D is already sealed; this run's recordings were not published (the workflow artifact keeps them 3 days)"
+            jq -c '. + {uploaded: false}' work/run.json > work/run.tmp && mv work/run.tmp work/run.json
             exit 0
           fi
           gh release view "day-$D" >/dev/null 2>&1 || \
