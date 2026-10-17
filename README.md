@@ -98,8 +98,8 @@ Every day the closest predicted pass becomes ready-to-post assets by fixed templ
 git clone https://github.com/GautamTalksDev/dodge.git && cd dodge
 python3 -m venv .venv && .venv/bin/pip install --require-hashes --no-deps -r requirements.txt
 .venv/bin/python -m unittest discover -s tests -p "test_*.py"
-gh release download day-2026-10-07 -D work -p "gp-*" -p "satcat-*" -p "supgp-sources-*"
-.venv/bin/python engine/daily.py work out
+gh release download day-$(date -u +%F) -D work -p "gp-*" -p "satcat-*" -p "supgp-sources-*"
+.venv/bin/python engine/daily.py work out   # screens from now, so use recent recordings
 ```
 
 Three dependencies, all pinned with hashes: [`sgp4`](https://pypi.org/project/sgp4/) (David Vallado's reference SGP4, wrapped by Brandon Rhodes), `numpy`, and `pillow` for the share images. The website is plain HTML, CSS and JavaScript with no build step.

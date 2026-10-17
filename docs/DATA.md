@@ -137,5 +137,5 @@ A `weekly` entry has `week`, `week_start`, `week_end`, `days_included`, `days_mi
 
 * **Code:** MIT, see [LICENSE](../LICENSE).
 * **DODGE's derived data** (passes, summaries, replay): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Credit "DODGE (dodge.gautamkhosla.com)".
-* **Raw recordings** are CelesTrak data, republished unchanged with credit. CelesTrak's [usage policy](https://celestrak.org/NORAD/elements/) applies to them.
+* **Raw recordings** are CelesTrak data, republished with credit, as a fixed subset of fields plus the source (`src`). CelesTrak's [usage policy](https://celestrak.org/NORAD/elements/) applies to them.
 * **Catalog numbers, names and owners** come from the CelesTrak SATCAT.

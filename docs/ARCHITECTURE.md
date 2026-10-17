@@ -58,7 +58,7 @@ sequenceDiagram
   participant T as engine/attribute.py
   participant B as data branch
 
-  A->>R: download yesterday's and today's recordings
+  A->>R: download the last 7 days of recordings
   A->>A: run unit tests (fail closed)
   A->>E: start, t0 = now (UTC, whole minute)
   E->>S: select one element set per object
@@ -116,4 +116,4 @@ data/runs.ndjson     one line per recorder run: sources, HTTP status, counts
 * **Gentle on CelesTrak.** One download per source per run (at most 3 spaced retries on a timeout or 5xx), every 4 hours, well under the 250 MB per day limit. A 403 ("not updated since your last download") is skipped, never retried.
 * **No server of our own.** There is nothing to log in to and nothing to break into on the website. All computation happens in GitHub Actions, in the open. The one piece of code that runs on request is the `/share/` Worker: no secrets, no database, nothing about visitors, only short-lived copies of public files in Cloudflare's edge cache, and it can only fetch files whose names an anchored pattern builds from digits and a fixed list of file names.
 * **Share assets are best effort, data comes first.** If the share step fails, the daily data is still published and the workflow ends red so it gets noticed.
-* **Reproducible.** Every input is kept in the releases, the engine is deterministic for a given start time, and the dependencies are pinned. See [VERIFYING.md](VERIFYING.md).
+* **Reproducible, closely.** Every input is kept in the releases (a day's file keeps growing after its screen, so a rerun can differ in a few passes), the engine is deterministic for a given start time, and the dependencies are pinned. See [VERIFYING.md](VERIFYING.md).

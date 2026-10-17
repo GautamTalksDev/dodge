@@ -83,14 +83,22 @@ jobs:
           PREV=$(date -u -d "$SEAL -1 day" +%F)
           mkdir -p seal prev
           # gate 16 Oct: a sealed day is final; a release that exists must be read in full; only "not found" means no release.
-          state() { local o; if o=$(gh release view "$1" --json assets -q ".assets[].name" 2>&1); then
-              if echo "$o" | grep -q "^manifest-"; then echo sealed; else echo open; fi
-            elif echo "$o" | grep -qi "release not found"; then echo none; else echo "::error::could not read $1: $o" >&2; echo error; fi; }
+          state() { local id names
+            if ! id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$1" --jq .id 2>&1); then
+              if echo "$id" | grep -qi "not found"; then echo none; else echo "::error::could not read $1: $id" >&2; echo error; fi; return 0
+            fi
+            if ! names=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq '.[].name' 2>&1); then echo "::error::could not list $1" >&2; echo error; return 0; fi
+            if echo "$names" | grep -q '^manifest-'; then echo sealed; else echo open; fi; }
           SS=$(state "day-$SEAL"); PS=$(state "day-$PREV")
           if [ "$SS" = error ] || [ "$PS" = error ]; then exit 1; fi
           if [ "$SS" = sealed ]; then echo "day-$SEAL is already sealed; nothing to do"; SS=none; PS=skip; fi
           if [ "$SS" = open ]; then
-            gh release download "day-$SEAL" -D seal -p "gp-*" -p "satcat-*" -p "supgp-sources-*" -p "events-*" -p "summary-*" -p "share-*"
+            gh release download "day-$SEAL" -D seal -p "gp-*" -p "satcat-*" -p "supgp-sources-*" -p "events-*" -p "summary-*" -p "share-*" -p "SHA256SUMS-*"
+            # The outputs that day's attestation covered must still be the same bytes before they are sealed.
+            if [ -f "seal/SHA256SUMS-$SEAL" ]; then
+              (cd seal && grep -E '  (events-|summary-|share-)' "SHA256SUMS-$SEAL" | sha256sum --check --strict --quiet -) || { echo "::error::day-$SEAL outputs differ from its attested checksums; not sealing"; exit 1; }
+              rm -f "seal/SHA256SUMS-$SEAL"
+            fi
           fi
           if [ "$PS" = sealed ]; then
             gh release download "day-$PREV" -D prev -p "manifest-*"

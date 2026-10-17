@@ -49,16 +49,16 @@ gh attestation verify latest.json -R GautamTalksDev/dodge
 
 ## 5. Reproduce a screen
 
-The recordings in each release are everything the screen used, so you can rerun it:
+The recordings are kept in the releases, so you can rerun a screen. The screen reads up to 7 days of recordings (listed in that day's `stats.inputs`), and a day's file keeps growing after the 01:47 screen, so a rerun sees some element sets the original did not; most passes match, and a few can differ:
 
 ```bash
 git clone https://github.com/GautamTalksDev/dodge.git && cd dodge
 python3 -m venv .venv && .venv/bin/pip install --require-hashes --no-deps -r requirements.txt
-gh release download day-2026-10-07 -D work -p "gp-*" -p "satcat-*" -p "supgp-sources-*"
-.venv/bin/python engine/screen.py work/gp-2026-10-07.ndjson.gz --start 2026-10-07T01:47:00 --out mine.json
+for d in 2026-10-01 2026-10-02 2026-10-03 2026-10-04 2026-10-05 2026-10-06 2026-10-07; do gh release download day-$d -D work -p "gp-*" -p "satcat-*" -p "supgp-sources-*" || true; done
+.venv/bin/python engine/screen.py work/gp-*.ndjson.gz --start 2026-10-07T01:47:00 --out mine.json
 ```
 
-Use the `start` time from that day's summary (`stats.start`). Results match to the metre on the same platform. Across processors, the last digit of a floating point sum can differ, which can move a borderline pass across the 5 km line. Totals agree to within a handful of passes.
+Use the `start` time from that day's summary (`stats.start`). With the same inputs, results match to the metre on the same platform. Across processors, the last digit of a floating point sum can differ, which can move a borderline pass across the 5 km line. Totals agree to within a handful of passes.
 
 ## 6. Check a card, a clip or a pass page
 
@@ -85,4 +85,4 @@ Every asset in [`share/feed.json`](https://dodge.gautamkhosla.com/share/feed.jso
 
 The daily screen still publishes; the workflow run fails at its last step with "the seal step ended with ...". Each day can only be sealed after the day before it. To recover, run the `screen` workflow by hand with `seal_day` set to the oldest unsealed day, wait for it to finish, and repeat for each later day in order. A day that has no release at all cannot be chained: the chain stops there, and that is reported, not hidden.
 
-Two runs can never overlap on the same release: `record` and `screen` each queue in their own group, `record` writes only the recordings of the day it fetched, and `screen` seals only the day before its own screen day. If a whole UTC day has no release at all, the chain cannot continue past it; restarting it is a maintainer decision (a published, attested gap notice), not something the workflow does on its own.
+`record` and `screen` queue in separate groups and can run at the same time. `record` writes only the recordings of the day it fetched and never into a sealed day; `screen` seals only the day before its own screen day, after checking that day's outputs against its attested checksums. A record run of the day being sealed that is delayed by more than about five hours and finishes after the seal is still possible in principle; verify.py would then report that day as a MISMATCH. If a whole UTC day has no release at all, the chain cannot continue past it; restarting it is a maintainer decision (a published, attested gap notice), not something the workflow does on its own.

@@ -45,7 +45,7 @@ Pillow draws the share cards and clip frames. ffmpeg, which encodes the clip, is
 
 Every UTC day has a release, `day-YYYY-MM-DD`. It fills up during the day: recordings every 4 hours, then that day's screen. The next morning's screen run **seals** it:
 
-1. `tools/manifest.py` writes `manifest-YYYY-MM-DD.json` with the SHA-256 and size of every file in the release, and the SHA-256 of the previous day's manifest.
+1. `tools/manifest.py` writes `manifest-YYYY-MM-DD.json` with the SHA-256 and size of every recording, output and share file in the release (not the checksum, attestation and provenance files, which carry their own signatures), and the SHA-256 of the previous day's manifest.
 2. The `attest` job writes `SHA256SUMS-<today>` over that manifest and every file published today, and signs it with `actions/attest`. The bundle is uploaded as `attestation-<today>.sigstore.json`, and the signature is recorded in the public Rekor transparency log.
 
 Changing any past file changes its manifest hash, which breaks every later link in the chain, and no attestation will cover the changed file. How to check: [VERIFYING.md](VERIFYING.md).
@@ -77,4 +77,4 @@ CelesTrak is a free service run for the community. The recorder makes one reques
 
 ## 7. Share Worker abuse limits
 
-* **Share Worker abuse limits (gate 16 Oct):** a /share/ date must be a real calendar day no later than tomorrow (UTC), so invented paths never reach GitHub; a whole-file video request (bytes=0-) is served from the cache. A Cloudflare rate-limiting rule on /share/* (60 requests per minute per IP) is part of the production deploy steps.
+* **Share Worker abuse limits (gate 16 Oct):** a /share/ date must be a real calendar day no later than tomorrow (UTC), so invented paths never reach GitHub; a whole-file video request (bytes=0-) is served from the cache. A Cloudflare rate-limiting rule on /share/* (60 requests per minute per IP) is a manual step in the Cloudflare dashboard at deploy time; it is not in this repository.

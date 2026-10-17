@@ -41,7 +41,7 @@ jobs:
           mkdir -p work
           # Only a release that does not exist is a first run. Any other failure stops here, so a run never replaces
           # the day's file with only its own rows.
-          if out=$(gh release view "day-$D" --json assets -q ".assets[].name" 2>&1); then
+          if id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/day-$D" --jq .id 2>&1) && out=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq '.[].name' 2>&1); then
             # the screen may have created the release before any recording: download only when recordings exist
             if echo "$out" | grep -qE '^(gp|satcat|supgp-sources)-'; then
               gh release download "day-$D" -D work -p "gp-*" -p "satcat-*" -p "supgp-sources-*"
@@ -50,10 +50,10 @@ jobs:
             else
               echo "day-$D has no recordings yet"
             fi
-          elif echo "$out" | grep -qi "release not found"; then
+          elif echo "${id:-}" | grep -qi "not found"; then
             echo "first run of $D"
           else
-            echo "::error::could not read day-$D: $out"; exit 1
+            echo "::error::could not read day-$D: ${id:-} ${out:-}"; exit 1
           fi
       - name: Record
         run: |
