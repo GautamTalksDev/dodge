@@ -20,6 +20,7 @@ Exit code 0 means everything present checked out.
 import glob
 import json
 import os
+from datetime import date, timedelta
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -86,9 +87,18 @@ def main(folder, allow_missing=False):
             else:
                 checked += 1
         link = "first link"
-        if not m.get("previous") and m["day"] != os.environ.get("DODGE_GENESIS_DAY", GENESIS_DAY):
-            print(f"UNCHAINED {m['day']}: only the genesis day {os.environ.get("DODGE_GENESIS_DAY", GENESIS_DAY)} may have no previous link")
+        genesis = os.environ.get("DODGE_GENESIS_DAY", GENESIS_DAY)
+        if not m.get("previous") and m["day"] != genesis:
+            print(f"UNCHAINED {m['day']}: only the genesis day {genesis} may have no previous link")
             bad += 1
+        if m.get("previous"):
+            try:
+                want = (date.fromisoformat(m["day"]) - timedelta(days=1)).isoformat()
+            except ValueError:
+                want = None
+            if m["previous"]["day"] != want:
+                print(f"SKIPPED LINK at {m['day']}: it links to {m['previous']['day']}, not the day before")
+                bad += 1
         if m.get("previous"):
             prev_path = by_day.get(m.get("previous")["day"])
             if prev_path is None:

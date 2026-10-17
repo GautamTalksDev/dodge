@@ -35,7 +35,7 @@
     <li><b>Select.</b> Use the newest element set per object. Drop sets more than 7 days old, and drop objects whose perigee and apogee never reach the Starlink altitude band. Starlink-to-Starlink passes are left out, since SpaceX coordinates its own fleet.</li>
     <li><b>Propagate.</b> Run SGP4 (David Vallado's reference implementation, via the <code>sgp4</code> package) for every object on a 10 second grid.</li>
     <li><b>Find candidates.</b> At each step, a spatial hash with 100 km cells finds every Starlink-to-other pair closer than 100 km.</li>
-    <li><b>Estimate.</b> For each candidate, a linear relative-motion fit gives the time and distance of closest approach within that step. Two objects 100 km apart accelerate relative to each other by less than 0.1 m/s², so the linear error over 5 seconds is about a metre.</li>
+    <li><b>Estimate.</b> For each candidate, a linear relative-motion fit gives the time and distance of closest approach within that step. Two objects 100 km apart accelerate relative to each other by about 0.12 to 0.25 m/s², so the linear error over 5 seconds is a few metres at most.</li>
     <li><b>Refine.</b> Re-propagate every pass estimated under 10 km at 50 millisecond steps. Report those under 5 km.</li>
   </ol>
 

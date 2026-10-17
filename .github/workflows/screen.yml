@@ -88,7 +88,7 @@ jobs:
             elif echo "$o" | grep -qi "release not found"; then echo none; else echo "::error::could not read $1: $o" >&2; echo error; fi; }
           SS=$(state "day-$SEAL"); PS=$(state "day-$PREV")
           if [ "$SS" = error ] || [ "$PS" = error ]; then exit 1; fi
-          if [ "$SS" = sealed ]; then echo "day-$SEAL is already sealed; nothing to do"; SS=none; fi
+          if [ "$SS" = sealed ]; then echo "day-$SEAL is already sealed; nothing to do"; SS=none; PS=skip; fi
           if [ "$SS" = open ]; then
             gh release download "day-$SEAL" -D seal -p "gp-*" -p "satcat-*" -p "supgp-sources-*" -p "events-*" -p "summary-*" -p "share-*"
           fi

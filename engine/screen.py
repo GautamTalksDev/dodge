@@ -12,8 +12,8 @@ Method (screening grade, not collision probability):
    Starlink-to-other pair closer than 100 km.
 4. For each such sample, a linear relative-motion estimate gives the time and
    distance of closest approach within that step. Relative acceleration
-   between two objects 100 km apart is under 0.1 m/s^2, so the linear error
-   over 5 s is about a metre.
+   between two objects 100 km apart is about 0.12 to 0.25 m/s^2, so the linear error
+   over 5 s is a few metres at most.
 5. Approaches estimated under REFINE_KM are re-propagated at 50 ms around the
    minimum for the final miss distance.
 """
@@ -231,7 +231,7 @@ def screen(star, others, t0, hours):
             dv = va[I, k] - vb[J, k]
             vv = np.einsum("ij,ij->i", dv, dv)
             tau = -np.einsum("ij,ij->i", dr, dv) / np.maximum(vv, 1e-12)
-            m = np.abs(tau) <= STEP_S / 2 + 1e-9  # minimum falls inside this step
+            m = (tau > -STEP_S / 2) & (tau <= STEP_S / 2 + 1e-9)  # minimum falls inside this step (half-open: one step per minimum)
             if not m.any():
                 continue
             dmin = np.linalg.norm(dr[m] + dv[m] * tau[m, None], axis=1)

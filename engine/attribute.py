@@ -95,8 +95,6 @@ def main(screen_path, satcat_path, out_path, sup_path=None):
     type_rows = rows(by_type)
     for r in type_rows:
         r["name"] = TYPES.get(r["key"], r["key"])
-    for r in rows(by_launch):
-        pass
     # Fleets: payloads only, with exposure and public-ephemeris status.
     sup_files = set()
     if sup_path and os.path.exists(sup_path):

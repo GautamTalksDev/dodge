@@ -184,7 +184,7 @@
       rows: (d) => (d.by_owner || []).slice(0, 25),
     },
     fleet: {
-      cols: [["Fleet", "fleet", "s"], ["Operator", "operator", "s"], ["Under 5 km", "under_5km", "n", true], ["Under 1 km", "under_1km", "n"], ["Objects screened", "objects_screened", "n"], ["Per object", "per_object", "f"], ["Publishes orbits", "public_ephemerides", "b"]],
+      cols: [["Fleet", "fleet", "s"], ["Operator", "operator", "s"], ["Under 5 km", "under_5km", "n", true], ["Under 1 km", "under_1km", "n"], ["Objects screened", "objects_screened", "n"], ["Per object", "per_object", "f"], ["Publishes via SupGP", "public_ephemerides", "b"]],
       rows: (d) => (d.by_fleet || []).filter((r) => r.under_5km > 0),
     },
     object: {
@@ -245,7 +245,7 @@
     fleets.sort((a, b) => Number(b.public_ephemerides) - Number(a.public_ephemerides) || b.objects_screened - a.objects_screened);
     const cardOf = (f) => `<div class="share"><span class="micro">${esc(f.operator)}</span><h3>${esc(f.fleet)}</h3>
       <p>${fmt(f.objects_screened)} in Starlink's altitude band · ${fmt(f.under_5km)} passes</p>
-      ${f.public_ephemerides ? '<span class="pill yes">Publishes orbits publicly</span>' : '<span class="pill no">Not publicly</span>'}</div>`;
+      ${f.public_ephemerides ? '<span class="pill yes">Publishes orbits via SupGP</span>' : '<span class="pill no">Not in SupGP</span>'}</div>`;
     const yes = fleets.filter((f) => f.public_ephemerides), no = fleets.filter((f) => !f.public_ephemerides);
     setHTML($("share-grid"), `<div class="share-group micro">Publish their orbits publicly · ${yes.length}</div>` + yes.map(cardOf).join("") +
       `<div class="share-group micro">Do not publish publicly · ${no.length}</div>` + no.map(cardOf).join(""));

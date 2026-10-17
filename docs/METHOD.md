@@ -37,7 +37,7 @@ tau = -(r . v) / (v . v)
 
 If `|tau|` falls inside the half-step around the sample, the estimated miss is `|r + v tau|`.
 
-Why a straight line is good enough: two objects 100 km apart in low orbit feel almost the same gravity. Their relative acceleration is about `g * d / r`, roughly 8.4 m/s² × 100 / 6,900, about 0.12 m/s². Over 5 seconds that bends the relative path by about 1.5 m.
+Why a straight line is good enough: two objects 100 km apart in low orbit feel almost the same gravity. Their relative acceleration is about `g * d / r`, roughly 8.4 m/s² × 100 / 6,900, about 0.12 m/s². Over 5 seconds that bends the relative path by about 1.5 m; with the separation along the radius it can be twice that, still a few metres.
 
 ## 6. Refinement
 
@@ -50,7 +50,7 @@ Each pass is joined with the SATCAT entry of the other object:
 * **Owner:** the SATCAT owner code, shown as a country or organisation. `TBD` means no owner on record yet.
 * **Type:** satellite, rocket body, debris, unknown.
 * **Fleet:** name patterns in [`engine/fleets.py`](../engine/fleets.py), for payloads only.
-* **Publishes orbits:** whether that day's SupGP list includes the operator's file.
+* **Publishes via SupGP:** whether that day's SupGP list includes the operator's file.
 
 Raw totals mostly follow how much hardware sits at Starlink's altitudes. Every owner and fleet row therefore also shows how many of its objects were screened, and the passes per object.
 

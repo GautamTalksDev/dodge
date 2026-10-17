@@ -96,7 +96,9 @@ def load_day(path):
 def main(workdir):
     os.makedirs(workdir, exist_ok=True)
     now = datetime.now(timezone.utc)
-    day = now.strftime("%Y-%m-%d")
+    # The workflow passes the day it read the release for, so a run that crosses midnight names its files for that day.
+    env_day = os.environ.get("DODGE_DAY", "")
+    day = env_day if len(env_day) == 10 and env_day[4] == "-" and env_day[7] == "-" and env_day.replace("-", "").isdigit() else now.strftime("%Y-%m-%d")
     day_path = os.path.join(workdir, f"gp-{day}.ndjson.gz")
     seen, rows = load_day(day_path)
     run = {"ran_at": now.isoformat(timespec="seconds"), "sources": {}}

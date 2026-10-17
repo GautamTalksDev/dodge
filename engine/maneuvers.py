@@ -29,13 +29,15 @@ def detect(rows):
     """{norad_id: number of maneuvers seen}, plus the history span in days."""
     hist = defaultdict(list)
     for r in rows:
-        if r.get("MEAN_MOTION") in (None, 0) or r["src"] == "starlink-supgp":
+        # Public GP sets only: an operator SupGP fit of the same object is a different fit (some are predictions), and
+        # mixing the two would read fit-to-fit differences as burns.
+        if r.get("MEAN_MOTION") in (None, 0) or str(r.get("src", "")).startswith(("supgp", "starlink-supgp")):
             continue
         hist[r["NORAD_CAT_ID"]].append(r)
     seen, first, last = {}, None, None
     for nid, rs in hist.items():
         rs.sort(key=lambda r: r["EPOCH"])
-        count = 0
+        count, compared = 0, 0
         for a, b in zip(rs, rs[1:]):
             ta, tb = _epoch(a["EPOCH"]), _epoch(b["EPOCH"])
             dt = (tb - ta).total_seconds() / 86400
@@ -46,9 +48,11 @@ def detect(rows):
             n_pred = float(a["MEAN_MOTION"]) + 2 * float(a.get("MEAN_MOTION_DOT") or 0) * dt
             if n_pred <= 0:
                 continue
+            compared += 1
             if abs(sma_km(b["MEAN_MOTION"]) - sma_km(n_pred)) > THRESHOLD_KM:
                 count += 1
-        seen[nid] = count
+        if compared:  # an object with no usable pair says nothing about whether it maneuvers
+            seen[nid] = count
     span = (last - first).total_seconds() / 86400 if first and last else 0.0
     return seen, span
 

@@ -30,7 +30,14 @@ class Maneuvers(unittest.TestCase):
     def test_long_gaps_are_ignored(self):
         rows = [es(3, "2026-10-01T00:00:00", 15.20), es(3, "2026-10-09T00:00:00", 15.10)]
         seen, _ = maneuvers.detect(rows)
-        self.assertEqual(seen[3], 0)
+        self.assertNotIn(3, seen, "no usable pair: no evidence either way, so the object is not counted")
+
+    def test_operator_fits_are_not_mixed_with_public_sets(self):
+        # gate 16 Oct: a SupGP fit next to a public set differs by more than the threshold with no burn
+        rows = [es(5, "2026-10-01T00:00:00", 15.200), dict(es(5, "2026-10-02T00:00:00", 15.202), src="supgp-oneweb"),
+                es(5, "2026-10-02T12:00:00", 15.200)]
+        seen, _ = maneuvers.detect(rows)
+        self.assertEqual(seen[5], 0)
 
     def test_needs_two_days(self):
         rows = [es(4, "2026-10-01T00:00:00", 15.2), es(4, "2026-10-01T12:00:00", 15.2)]
